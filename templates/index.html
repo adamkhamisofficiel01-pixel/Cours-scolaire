@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Guiray fi Tchad</title>
+  <link rel="icon" href="{{ url_for('static', filename='images/logo.jpeg') }}"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}"/>
+</head>
+<body>
+
+<header>
+  <a class="logo-wrap" href="#accueil" aria-label="Accueil">
+    <img src="{{ url_for('static', filename='images/logo.jpeg') }}" alt="Logo N'djamena University"/>
+  </a>
+  <div class="site-title">Guiray fi<br/><span> Tchad</span></div>
+  <nav id="main-nav" aria-label="Navigation principale">
+    <ul>
+      <li><a href="#accueil" class="nav-link active" data-page="accueil">Accueil</a></li>
+      <li><a href="#cours" class="nav-link" data-page="cours">Cours</a></li>
+      <li><a href="#prepa" class="nav-link" data-page="prepa">Prépa</a></li>
+    </ul>
+  </nav>
+  <button class="burger" id="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="main-nav">
+    <span></span><span></span><span></span>
+  </button>
+</header>
+
+<main>
+  <!-- ACCUEIL -->
+  <div class="page active" id="page-accueil">
+    <section class="hero">
+      <div class="hero-bg"></div>
+      <div class="hero-content">
+        <div class="hero-tag">📚 Formations 100 % gratuites</div>
+        <h1>Bienvenue à<br/><em>Guiray fi Tchad</em></h1>
+        <p>Nous dispensons des formations de qualité, accessibles à tous,<br/>pour bâtir l'avenir du Tchad.</p>
+        <a class="btn-main" href="#cours">Voir les cours →</a>
+      </div>
+    </section>
+
+    <div class="stats-bar">
+      <div class="stat"><div class="stat-num" data-target="9">0</div><div class="stat-label">Niveaux</div></div>
+      <div class="stat"><div class="stat-num" data-target="100" data-suffix="%">0</div><div class="stat-label">Gratuit</div></div>
+      <div class="stat"><div class="stat-num" data-target="6">0</div><div class="stat-label">Filières</div></div>
+      <div class="stat"><div class="stat-num" data-target="24" data-suffix="h">0</div><div class="stat-label">Accessible / jour</div></div>
+    </div>
+
+    <div class="section">
+      <h2 class="section-title">Pourquoi nous choisir ?</h2>
+      <p class="section-sub">Une plateforme pensée pour l'étudiant tchadien.</p>
+      <div class="divider"></div>
+      <div class="features">
+        <div class="feat-card"><div class="feat-icon">🎓</div><h3>Qualité académique</h3><p>Cours structurés par niveau, du collège au lycée, préparés par des enseignants qualifiés.</p></div>
+        <div class="feat-card"><div class="feat-icon">📱</div><h3>Accès partout</h3><p>Disponible sur mobile, tablette et ordinateur. Vos cours toujours à portée de main.</p></div>
+        <div class="feat-card"><div class="feat-icon">🆓</div><h3>100 % gratuit</h3><p>Aucun frais d'inscription. L'éducation est un droit, pas un privilège.</p></div>
+        <div class="feat-card"><div class="feat-icon">🔒</div><h3>Votre progression</h3><p>L'application mémorise les niveaux consultés grâce à une base de données locale sur votre appareil.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COURS -->
+  <div class="page" id="page-cours">
+    <div class="section">
+      <h2 class="section-title">Cours par niveau</h2>
+      <p class="section-sub">Choisissez un niveau, puis cliquez sur un cours pour le lire directement ici, sans quitter la page.</p>
+      <div class="divider"></div>
+      <div class="search-wrap">
+        <span aria-hidden="true">🔍</span>
+        <input type="text" id="level-search" placeholder="Rechercher un niveau…" aria-label="Rechercher un niveau" autocomplete="off"/>
+        <button type="button" id="search-clear" class="modal-close" style="display:none" aria-label="Effacer la recherche">✕</button>
+      </div>
+      <div class="levels-grid" id="levels-grid"></div>
+    </div>
+  </div>
+
+  <!-- PRÉPA -->
+  <div class="page" id="page-prepa">
+    <div class="section">
+      <h2 class="section-title">Préparation aux examens</h2>
+      <div class="divider"></div>
+      <div class="prepa-empty">
+        <div class="empty-icon">🚧</div>
+        <h2>Bientôt disponible</h2>
+        <p>Les ressources de préparation aux examens sont en cours de préparation. Revenez bientôt !</p>
+        <a class="btn-main" href="#accueil" style="margin-top:12px;">← Retour à l'accueil</a>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- FENÊTRE DE COURS -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-head">
+      <div class="modal-icon" id="modal-icon" aria-hidden="true">📚</div>
+      <div>
+        <div class="modal-title" id="modal-title">Cours</div>
+        <div class="modal-sub" id="modal-sub"></div>
+      </div>
+      <button class="modal-close" id="modal-close" type="button" aria-label="Fermer">✕</button>
+    </div>
+    <div class="course-layout" id="course-layout">
+      <nav class="course-list" id="course-list" aria-label="Cours de ce niveau"></nav>
+      <section class="course-viewer" id="course-viewer" aria-live="polite"></section>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <img class="footer-logo" src="{{ url_for('static', filename='images/logo.jpeg') }}" alt=""/>
+  <br/>
+  <a href="https://wa.me/23563512047" class="footer-contact" target="_blank" rel="noopener">💬 Nous contacter sur WhatsApp</a>
+  <div class="footer-copy">By Adam Khamis Djimet</div>
+  <div class="footer-copy">Copyright © 2026 Nangboyoum. Tous droits réservés.</div>
+</footer>
+
+<div id="toast" role="status"></div>
+<script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
+</body>
+</html>

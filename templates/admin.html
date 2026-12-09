@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="robots" content="noindex, nofollow"/>
+  <title>Gestion des cours</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}"/>
+  <script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>
+</head>
+<body>
+  <header class="bar">
+    <h1>Gestion des cours <span class="count">{{ total }} au total</span></h1>
+    <div class="bar-actions">
+      <a href="{{ url_for('home') }}" target="_blank" rel="noopener">Voir le site</a>
+      <form method="post" action="{{ url_for('admin_logout', slug=slug) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"/>
+        <button class="btn ghost" type="submit">Déconnexion</button>
+      </form>
+    </div>
+  </header>
+
+  <main class="wrap">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, text in messages %}<p class="msg {{ category }}" role="status">{{ text }}</p>{% endfor %}
+    {% endwith %}
+
+    <section class="card">
+      <h2>Ajouter un cours</h2>
+      <form method="post" action="{{ url_for('admin_add', slug=slug) }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"/>
+        <div class="row">
+          <div>
+            <label for="level_id">Niveau</label>
+            <select id="level_id" name="level_id" required>
+              <option value="" disabled selected>Choisir…</option>
+              {% for lv in levels %}<option value="{{ lv.id }}">{{ lv.name }} ({{ lv.cat }})</option>{% endfor %}
+            </select>
+          </div>
+          <div class="grow">
+            <label for="title">Titre du cours</label>
+            <input id="title" name="title" maxlength="150" required placeholder="Ex. : Les fractions, chapitre 1"/>
+          </div>
+        </div>
+        <label for="content">Texte du cours <small>(facultatif si vous joignez un fichier)</small></label>
+        <textarea id="content" name="content" rows="12" placeholder="Écrivez ou collez le cours ici (plus de 10 millions de caractères possibles). Les retours à la ligne sont conservés."></textarea>
+        <label for="file">Fichier joint <small>(PDF ou image, affiché dans la page — {{ max_mb }} Mo max)</small></label>
+        <input id="file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg"/>
+        <button class="btn" type="submit">Publier le cours</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Import en lot</h2>
+      <p class="hint">Idéal pour récupérer vos anciens fichiers Google Drive : un cours est créé par fichier, le titre est le nom du fichier.</p>
+      <form method="post" action="{{ url_for('admin_bulk', slug=slug) }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"/>
+        <div class="row">
+          <div>
+            <label for="bulk_level">Niveau</label>
+            <select id="bulk_level" name="level_id" required>
+              <option value="" disabled selected>Choisir…</option>
+              {% for lv in levels %}<option value="{{ lv.id }}">{{ lv.name }} ({{ lv.cat }})</option>{% endfor %}
+            </select>
+          </div>
+          <div class="grow">
+            <label for="files">Fichiers</label>
+            <input id="files" name="files" type="file" multiple required accept=".pdf,.png,.jpg,.jpeg"/>
+          </div>
+        </div>
+        <button class="btn" type="submit">Importer</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Cours publiés</h2>
+      {% for lv in levels %}
+        <details {% if grouped[lv.id] %}open{% endif %}>
+          <summary>{{ lv.icon }} {{ lv.name }} <span class="count">{{ grouped[lv.id]|length }}</span></summary>
+          {% if grouped[lv.id] %}
+            <ul class="courses">
+              {% for c in grouped[lv.id] %}
+                <li>
+                  <div class="grow">
+                    <strong>{{ c.title }}</strong>
+                    <small>{% if c.file_name %}📎 {{ c.file_name }}{% endif %}{% if c.file_name and c.content %} · {% endif %}{% if c.content %}📝 texte{% endif %} · {{ c.created_at[:10] }}</small>
+                  </div>
+                  <form method="post" action="{{ url_for('admin_delete', slug=slug, course_id=c.id) }}" data-confirm="Supprimer « {{ c.title }} » définitivement ?">
+                    <input type="hidden" name="csrf" value="{{ csrf_token() }}"/>
+                    <button class="btn danger" type="submit">Supprimer</button>
+                  </form>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}<p class="hint">Aucun cours pour ce niveau.</p>{% endif %}
+        </details>
+      {% endfor %}
+    </section>
+  </main>
+</body>
+</html>

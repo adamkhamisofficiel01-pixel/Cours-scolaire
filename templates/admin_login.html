@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="robots" content="noindex, nofollow"/>
+  <title>Administration</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}"/>
+</head>
+<body class="center">
+  <main class="card narrow">
+    <h1>Administration</h1>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"/>
+      <label for="password">Mot de passe</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required autofocus/>
+      {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
+      <button class="btn" type="submit">Se connecter</button>
+    </form>
+  </main>
+</body>
+</html>
