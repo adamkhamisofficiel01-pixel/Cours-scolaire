@@ -22,7 +22,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 # ── Chemins et réglages ─────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = Path(os.environ.get("DATA_DIR", BASE_DIR / "data"))
+DEFAULT_DATA_DIR = Path("/tmp/data") if os.environ.get("VERCEL") else (BASE_DIR / "data")
+DATA_DIR = Path(os.environ.get("DATA_DIR", DEFAULT_DATA_DIR))
 UPLOAD_DIR = DATA_DIR / "uploads"
 DB_PATH = DATA_DIR / "school.db"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
