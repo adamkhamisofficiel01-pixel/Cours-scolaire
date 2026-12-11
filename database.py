@@ -33,7 +33,13 @@ USE_PG = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 if DATABASE_URL and not USE_PG:
     raise RuntimeError("DATABASE_URL doit commencer par postgresql://")
 
-DATA_DIR = Path(os.environ.get("DATA_DIR", BASE_DIR / "data"))
+if os.environ.get("DATA_DIR"):
+    DATA_DIR = Path(os.environ["DATA_DIR"])
+elif os.environ.get("VERCEL"):
+    DATA_DIR = Path("/tmp/data")
+else:
+    DATA_DIR = BASE_DIR / "data"
+
 SQLITE_PATH = DATA_DIR / "school.db"
 POOL_MAX = int(os.environ.get("DB_POOL_MAX", "4"))
 CONNECT_TIMEOUT = int(os.environ.get("DB_CONNECT_TIMEOUT", "30"))   # réveil d'une base Neon en veille
