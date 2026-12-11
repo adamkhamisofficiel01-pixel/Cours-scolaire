@@ -1,6 +1,6 @@
 # N'djamena University : site des cours
 
-Flask + SQLite. Les cours sont stockés dans le backend (plus de Google Drive).
+Flask + base de données (SQLite en local, ou PostgreSQL / Neon). Les cours sont stockés dans le backend (plus de Google Drive).
 Les visiteurs n'ont ni compte ni lien de connexion ; seul l'admin ajoute/supprime.
 
 ## Installation (en local)
@@ -14,6 +14,38 @@ Les visiteurs n'ont ni compte ni lien de connexion ; seul l'admin ajoute/supprim
 de l'administration (aucun lien sur le site, toute autre adresse renvoie 404), et elle demande
 en plus le mot de passe. Pour la revoir : `python app.py show-url`.
 Pour la changer : `python app.py setup --new-slug`.
+
+## Base de données : SQLite ou Neon (PostgreSQL)
+
+Le site choisit la base selon la variable `DATABASE_URL` :
+
+- **absente** : SQLite, fichier `data/school.db` (parfait pour travailler en local) ;
+- **présente** (`postgresql://...`) : PostgreSQL, par exemple **Neon**.
+
+Passer sur Neon :
+
+1. Sur neon.com, créez un projet, puis **Connect** et copiez la chaîne de connexion **pooled**
+   (le nom d'hôte contient `-pooler`).
+2. Copiez `.env.example` en `.env` et collez-y la chaîne dans `DATABASE_URL`.
+   Le fichier `.env` est ignoré par Git : ne le publiez jamais, il contient le mot de passe de la base.
+3. `pip install -r requirements.txt`
+4. Copiez vos données existantes : `python migrate_sqlite_to_postgres.py`
+   (niveaux, cours, mot de passe et adresse admin ; la base SQLite n'est jamais modifiée.
+   Relancer avec `--replace` remplace les cours déjà copiés).
+5. `python app.py` : le site lit et écrit maintenant dans Neon.
+
+Pour revenir à SQLite : mettez `DATABASE_URL` en commentaire dans `.env`.
+
+À savoir :
+
+- **Les PDF ne sont pas dans Neon** : ils restent dans `data/uploads/` (Neon est une base de données,
+  pas un stockage de fichiers). Pour un hébergement sans disque persistant (par exemple Vercel),
+  il faudra aussi déplacer les PDF vers un stockage de fichiers.
+- Une base Neon se **met en veille** après un moment d'inactivité : la première visite suivante
+  peut prendre quelques secondes. Le site rouvre alors seul ses connexions (réserve de connexions
+  testée avant chaque usage), sans erreur.
+- `DB_POOL_MAX` (défaut 4) limite les connexions par processus, `DB_CONNECT_TIMEOUT` (défaut 30 s)
+  laisse le temps au réveil de la base.
 
 ## Utilisation
 
@@ -29,8 +61,9 @@ Pour la changer : `python app.py setup --new-slug`.
     gunicorn app:app          # ou le WSGI de votre hébergeur
     COOKIE_SECURE=1           # à définir dès que le site est en HTTPS
 
-- Le dossier `data/` (base + fichiers + clé secrète) doit être **persistant** et **sauvegardé**
-  (variable `DATA_DIR` pour le déplacer). Certains hébergeurs gratuits effacent le disque
+- Le dossier `data/` (fichiers PDF, clé secrète, et la base si vous restez sur SQLite) doit être
+  **persistant** et **sauvegardé** (variable `DATA_DIR` pour le déplacer). Avec Neon, la base est
+  sauvegardée côté Neon (voir ses options) mais `data/uploads/` reste à sauvegarder. Certains hébergeurs gratuits effacent le disque
   à chaque redémarrage : vérifiez avant de choisir.
 - Ne publiez jamais `data/` sur GitHub (déjà dans `.gitignore`).
 - Taille max par fichier : 50 Mo (`MAX_UPLOAD_MB`).
