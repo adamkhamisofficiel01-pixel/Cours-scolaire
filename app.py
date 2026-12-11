@@ -21,8 +21,11 @@ from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
 from werkzeug.security import check_password_hash, generate_password_hash
 
 # ── Chemins et réglages ─────────────────────────────────────────────────────
+
+from pathlib import Path
+
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = database.DATA_DIR
+DATA_DIR = getattr(database, "DATA_DIR", Path("/tmp/data") if os.environ.get("VERCEL") else BASE_DIR / "data")
 UPLOAD_DIR = DATA_DIR / "uploads"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
