@@ -11,6 +11,7 @@ import secrets
 import sys
 import time
 import uuid
+import shutil
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
@@ -29,6 +30,19 @@ DATA_DIR = getattr(database, "DATA_DIR", Path("/tmp/data") if os.environ.get("VE
 UPLOAD_DIR = DATA_DIR / "uploads"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+SEED_UPLOAD_DIR = BASE_DIR / "data" / "uploads"
+
+
+def seed_uploads():
+    if not SEED_UPLOAD_DIR.exists():
+        return
+    for src in SEED_UPLOAD_DIR.iterdir():
+        if not src.is_file():
+            continue
+        dst = UPLOAD_DIR / src.name
+        if not dst.exists():
+            shutil.copy2(src, dst)
 
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "50"))
 MAX_TEXT_CHARS = 20_000_000                    # longueur max du texte d'un cours
@@ -91,6 +105,9 @@ def load_secret_key():
 # Types MIME corrects même si le registre Windows est mal configuré
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
+
+seed_uploads()
+
 
 init_db()
 app = Flask(__name__)
