@@ -1,4 +1,4 @@
-"""Copie les données d'une base SQLite (school.db) vers PostgreSQL (Neon).
+"""Copie les données d'une base SQLite (school.db) vers PostgreSQL (Supabase, Neon…).
 
 Usage :
     python migrate_sqlite_to_postgres.py                    # data/school.db -> DATABASE_URL
@@ -9,7 +9,7 @@ Prérequis : DATABASE_URL (postgresql://...) défini, dans le fichier .env ou da
 
 Copié : niveaux, cours (avec leurs identifiants), réglages (mot de passe haché et adresse
 secrète de l'administration). NON copié : les PDF du dossier data/uploads/, qui restent sur
-le disque (Neon est une base de données, pas un stockage de fichiers).
+le disque (une base de données n'est pas un stockage de fichiers).
 Le script ne modifie jamais la base SQLite : vous pouvez le relancer sans risque.
 """
 import sqlite3
@@ -78,7 +78,7 @@ try:
     missing = [r["file_stored"] for r in courses if r["file_stored"] and not (uploads / r["file_stored"]).exists()]
     if missing:
         print(f"Attention : {len(missing)} PDF référencés sont absents de {uploads}.")
-    print("\nRappel : les PDF (data/uploads/) ne sont pas dans Neon ; gardez-les sur un disque "
+    print("\nRappel : les PDF (data/uploads/) ne sont pas dans la base ; gardez-les sur un disque "
           "persistant ou dans un stockage de fichiers." if ok else "\nLa copie est incomplète : vérifiez les messages ci-dessus.")
 except SystemExit:
     dst.conn.rollback()
