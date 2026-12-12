@@ -1,4 +1,4 @@
-"""N'djamena University : site des cours (Flask + SQLite ou PostgreSQL/Neon).
+"""N'djamena University : site des cours (Flask + SQLite ou PostgreSQL/Supabase).
 
 Public  : consultation des cours, sans aucun compte ni lien de connexion.
 Admin   : ajout / suppression des cours, uniquement via une adresse secrète
@@ -10,39 +10,23 @@ import os
 import secrets
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import uuid
-import shutil
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
 
 import database          # charge aussi le fichier .env : à garder AVANT toute lecture d'environnement
-from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
-                   request, send_from_directory, session, url_for)
+from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
+                   render_template, request, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
 # ── Chemins et réglages ─────────────────────────────────────────────────────
-
-from pathlib import Path
-
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = getattr(database, "DATA_DIR", Path("/tmp/data") if os.environ.get("VERCEL") else BASE_DIR / "data")
-UPLOAD_DIR = DATA_DIR / "uploads"
+DATA_DIR = database.DATA_DIR
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-
-SEED_UPLOAD_DIR = BASE_DIR / "data" / "uploads"
-
-
-def seed_uploads():
-    if not SEED_UPLOAD_DIR.exists():
-        return
-    for src in SEED_UPLOAD_DIR.iterdir():
-        if not src.is_file():
-            continue
-        dst = UPLOAD_DIR / src.name
-        if not dst.exists():
-            shutil.copy2(src, dst)
 
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "50"))
 MAX_TEXT_CHARS = 20_000_000                    # longueur max du texte d'un cours
@@ -57,6 +41,12 @@ SIGNATURES = {
     "jpeg": (b"\xff\xd8\xff",),
 }
 IMAGES = {"png", "jpg", "jpeg"}
+CONTENT_TYPES = {
+    "pdf": "application/pdf",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+}
 
 # Niveaux repris de l'ancien site (id, nom, icône, sous-titre, catégorie, badge)
 LEVELS = [
@@ -70,6 +60,7 @@ LEVELS = [
     ("TA", "Tle A", "✒️", "Terminale Littéraire", "Terminale", "Bac"),
     ("TDC", "Tle D/C", "π", "Sciences & Commerce", "Terminale", "Bac"),
 ]
+
 
 def init_db():
     con = database.connect()
@@ -105,9 +96,6 @@ def load_secret_key():
 # Types MIME corrects même si le registre Windows est mal configuré
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
-
-seed_uploads()
-
 
 init_db()
 app = Flask(__name__)
@@ -151,7 +139,25 @@ def now_iso():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-# ── Fichiers ────────────────────────────────────────────────────────────────
+# ── Fichiers (Supabase Storage) ──────────────────────────────────────────────
+def _storage_config():
+    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    bucket = os.environ.get("SUPABASE_BUCKET", "").strip()
+    if not url or not key or not bucket:
+        raise ValueError(
+            "Configuration Supabase Storage incomplète "
+            "(SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_BUCKET)."
+        )
+    return url, key, bucket
+
+
+def _storage_object_url(stored_name):
+    url, _, bucket = _storage_config()
+    safe_name = urllib.parse.quote(Path(stored_name).name, safe="")
+    return f"{url}/storage/v1/object/{bucket}/{safe_name}"
+
+
 def ext_of(name):
     return name.rsplit(".", 1)[-1].lower() if name and "." in name else ""
 
@@ -170,7 +176,7 @@ def clean_filename(raw):
 
 
 def save_upload(storage):
-    """Contrôle et enregistre un fichier. Retourne (nom_affiché, nom_stocké)."""
+    """Contrôle et envoie un fichier vers Supabase Storage. Retourne (nom_affiché, nom_stocké)."""
     shown = clean_filename(storage.filename)
     ext = ext_of(shown)
     if ext not in SIGNATURES:
@@ -185,14 +191,84 @@ def save_upload(storage):
     storage.stream.seek(0)
     if size > MAX_UPLOAD_MB * 1024 * 1024:
         raise ValueError(f"« {shown} » dépasse {MAX_UPLOAD_MB} Mo.")
+
+    _, key, _ = _storage_config()
     stored = f"{uuid.uuid4().hex}.{ext}"
-    storage.save(UPLOAD_DIR / stored)
+    payload = storage.stream.read()
+    ctype = CONTENT_TYPES.get(ext, "application/octet-stream")
+
+    req = urllib.request.Request(
+        _storage_object_url(stored),
+        data=payload,
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {key}",
+            "apikey": key,
+            "Content-Type": ctype,
+            "x-upsert": "true",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            if resp.status not in (200, 201):
+                raise ValueError(f"Échec d'envoi vers Supabase Storage (HTTP {resp.status}).")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise ValueError(f"Erreur Supabase Storage ({exc.code}) : {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise ValueError(f"Connexion impossible à Supabase Storage : {exc.reason}") from exc
+
     return shown, stored
 
 
+def fetch_storage_object(stored_name):
+    """Télécharge un fichier depuis Supabase Storage et retourne (octets, mimetype)."""
+    _, key, _ = _storage_config()
+    req = urllib.request.Request(
+        _storage_object_url(stored_name),
+        method="GET",
+        headers={
+            "Authorization": f"Bearer {key}",
+            "apikey": key,
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = resp.read()
+            ext = ext_of(stored_name)
+            ctype = CONTENT_TYPES.get(ext) or resp.headers.get("Content-Type") or "application/octet-stream"
+            return data, ctype
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            abort(404)
+        abort(502)
+    except urllib.error.URLError:
+        abort(502)
+
+
 def remove_file(stored):
-    if stored:
-        (UPLOAD_DIR / stored).unlink(missing_ok=True)
+    if not stored:
+        return
+    try:
+        _, key, _ = _storage_config()
+    except ValueError:
+        return
+    req = urllib.request.Request(
+        _storage_object_url(stored),
+        method="DELETE",
+        headers={
+            "Authorization": f"Bearer {key}",
+            "apikey": key,
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20):
+            return
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return
+    except urllib.error.URLError:
+        return
 
 
 # ── Sécurité : en-têtes, CSRF ───────────────────────────────────────────────
@@ -302,8 +378,6 @@ def api_course(course_id):
 def serve_file(name):
     """Sert uniquement les fichiers rattachés à un cours, et seulement à la page du site
     (pas d'ouverture directe de l'adresse du fichier dans un onglet ou un lecteur PDF)."""
-    # Seul le lecteur du site (static/js/site.js) envoie cet en-tête : l'adresse du fichier
-    # ouverte à la main, dans un onglet ou dans un lecteur PDF, ne donne rien.
     blocked = ("document", "iframe", "frame", "embed", "object")
     if request.headers.get("X-Reader") != "1" or \
             request.headers.get("Sec-Fetch-Dest") in blocked:
@@ -312,7 +386,8 @@ def serve_file(name):
         "SELECT file_name FROM courses WHERE file_stored=?", (name,)).fetchone()
     if not row:
         abort(404)
-    resp = send_from_directory(UPLOAD_DIR, name, as_attachment=False, max_age=0)
+    blob, ctype = fetch_storage_object(name)
+    resp = Response(blob, mimetype=ctype)
     resp.headers["Cache-Control"] = "no-store"        # pas de copie gardée par le navigateur
     resp.headers["Vary"] = "X-Reader"
     return resp
