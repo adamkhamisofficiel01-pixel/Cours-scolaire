@@ -1,4 +1,4 @@
-# N'djamena University : site des cours
+# Guiray fi Tchad : site des cours
 
 Flask + base de données (SQLite en local, ou PostgreSQL / Supabase). Les cours sont stockés dans le backend (plus de Google Drive).
 Les visiteurs n'ont ni compte ni lien de connexion ; seul l'admin ajoute/supprime.

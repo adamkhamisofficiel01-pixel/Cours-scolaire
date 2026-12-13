@@ -1,4 +1,4 @@
-"""N'djamena University : site des cours (Flask + SQLite ou PostgreSQL/Supabase).
+"""Guiray fi Tchad : site des cours (Flask + SQLite ou PostgreSQL/Supabase).
 
 Public  : consultation des cours, sans aucun compte ni lien de connexion.
 Admin   : ajout / suppression des cours, uniquement via une adresse secrète
@@ -80,9 +80,12 @@ def init_db():
 
 
 def load_secret_key():
-    env = os.environ.get("SECRET_KEY")
+    env = os.environ.get("SECRET_KEY", "").strip()
     if env:
         return env
+    # En environnement serverless (ex. Vercel), /var/task est en lecture seule
+    if os.environ.get("VERCEL"):
+        return secrets.token_hex(32)
     path = DATA_DIR / "secret_key"
     if not path.exists():
         path.write_text(secrets.token_hex(32))
