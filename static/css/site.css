@@ -81,7 +81,7 @@ nav a.active { background:var(--accent); color:#fff; font-weight:700; }
 .level-card:hover { transform:translateY(-6px) scale(1.03); box-shadow:var(--shadow); border-color:var(--lilac); }
 .level-card:hover::after { opacity:.06; }
 .level-card:hover .level-icon { transform:scale(1.15); }
-.level-icon { width:64px; height:64px; border-radius:50%; background:var(--grad); display:flex; align-items:center; justify-content:center; margin:0 auto 14px; font-size:1.5rem; transition:transform .3s; }
+.level-icon { width:64px; height:64px; border-radius:50%; background:var(--grad); display:flex; align-items:center; justify-content:center; margin:0 auto 14px; font-size:1.55rem; line-height:1; transition:transform .3s; }
 .level-name { font-family:'Sora',sans-serif; font-size:1rem; font-weight:700; color:var(--navy); margin-bottom:4px; }
 .level-sub { font-size:.73rem; color:var(--muted); line-height:1.4; }
 .level-badge { position:absolute; top:10px; right:10px; background:var(--grad); color:#fff; font-size:.58rem; font-weight:700; letter-spacing:.06em; padding:3px 8px; border-radius:20px; text-transform:uppercase; }
@@ -93,8 +93,8 @@ nav a.active { background:var(--accent); color:#fff; font-weight:700; }
 @keyframes fadeIn { from{opacity:0} to{opacity:1} }
 .modal { background:var(--white); border-radius:20px; width:100%; max-width:920px; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 24px 80px rgba(0,0,0,.4); animation:popIn .3s cubic-bezier(.34,1.56,.64,1); }
 @keyframes popIn { from{transform:scale(.88);opacity:0} to{transform:scale(1);opacity:1} }
-.modal-head { display:flex; align-items:center; gap:14px; padding:20px 24px; border-bottom:1px solid rgba(26,39,68,.08); }
-.modal-icon { width:46px; height:46px; border-radius:12px; background:var(--grad); display:flex; align-items:center; justify-content:center; font-size:1.3rem; flex-shrink:0; }
+.modal-head { display:flex; align-items:center; gap:14px; padding:20px 24px; border-bottom:1px solid rgba(26,39,68,.08); flex-shrink:0; }
+.modal-icon { width:46px; height:46px; border-radius:12px; background:var(--grad); display:flex; align-items:center; justify-content:center; font-size:1.25rem; line-height:1; flex-shrink:0; }
 .modal-title { font-family:'Sora',sans-serif; font-size:1.1rem; font-weight:700; color:var(--navy); }
 .modal-sub { font-size:.8rem; color:var(--muted); margin-top:2px; }
 .modal-close { margin-left:auto; background:none; border:none; font-size:1.2rem; cursor:pointer; color:var(--muted); width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; transition:background .2s; }
@@ -146,10 +146,14 @@ footer { background:var(--grad2); color:rgba(255,255,255,.75); text-align:center
 
 /* ── Fenêtre de cours : liste à gauche, contenu à droite ────────── */
 .modal-overlay { padding:2vh 1.5vw; }
-.modal { max-width:1600px; max-height:none; height:96vh; overflow:hidden; }
-.course-layout { flex:1; min-height:0; display:grid; grid-template-columns:290px minmax(0,1fr); }
-.course-list { border-right:1px solid rgba(26,39,68,.08); overflow:auto; padding:12px; display:flex; flex-direction:column; gap:4px; background:rgba(245,240,232,.45); }
-.course-item { display:flex; gap:12px; align-items:flex-start; width:100%; text-align:left; font:inherit; color:var(--text); background:none; border:2px solid transparent; border-radius:10px; padding:12px; cursor:pointer; transition:background .2s,border-color .2s; }
+.modal { max-width:1600px; max-height:96dvh; height:96vh; height:96dvh; overflow:hidden; }
+.course-layout { flex:1; min-height:0; display:grid; grid-template-columns:290px minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+.course-list { min-height:0; height:100%; max-height:100%; border-right:1px solid rgba(26,39,68,.08); overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; scrollbar-gutter:stable; scrollbar-width:thin; scrollbar-color:rgba(139,107,191,.55) rgba(26,39,68,.06); padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px)); display:flex; flex-direction:column; gap:4px; background:rgba(245,240,232,.45); }
+.course-list::-webkit-scrollbar { width:7px; }
+.course-list::-webkit-scrollbar-track { background:rgba(26,39,68,.05); border-radius:999px; }
+.course-list::-webkit-scrollbar-thumb { background:rgba(139,107,191,.5); border-radius:999px; }
+.course-list::-webkit-scrollbar-thumb:hover { background:rgba(139,107,191,.78); }
+.course-item { flex-shrink:0; display:flex; gap:12px; align-items:flex-start; width:100%; text-align:left; font:inherit; color:var(--text); background:none; border:2px solid transparent; border-radius:10px; padding:12px; cursor:pointer; transition:background .2s,border-color .2s; }
 .course-item:hover { background:rgba(139,107,191,.09); }
 .course-item[aria-current="true"] { background:var(--white); border-color:var(--lilac); }
 .course-item-icon { font-size:1.15rem; line-height:1.35; flex-shrink:0; }
@@ -187,9 +191,9 @@ footer { background:var(--grad2); color:rgba(255,255,255,.75); text-align:center
 
 @media (max-width:760px) {
   .modal-overlay { padding:0; align-items:flex-end; }
-  .modal { height:96vh; border-radius:20px 20px 0 0; }
-  .course-layout { grid-template-columns:1fr; }
-  .course-list { border-right:0; }
+  .modal { height:94vh; height:94dvh; max-height:94dvh; border-radius:20px 20px 0 0; }
+  .course-layout { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr); }
+  .course-list { border-right:0; min-height:0; height:100%; max-height:100%; padding:12px 12px calc(28px + env(safe-area-inset-bottom,0px)); }
   .course-layout.has-selection .course-list { display:none; }
   .course-layout:not(.has-selection) .course-viewer { display:none; }
   .viewer-back { display:block; }
@@ -207,5 +211,6 @@ footer { background:var(--grad2); color:rgba(255,255,255,.75); text-align:center
 .course-layout.is-empty { grid-template-columns:1fr; }
 .course-layout.is-empty .course-viewer { display:none; }
 .course-layout.is-empty .course-list { border-right:0; justify-content:center; background:none; }
-/* Icônes en texte (π) : lisibles sur le dégradé */
+/* Icônes Font Awesome / texte : nettes et centrées sur le dégradé */
 .level-icon, .modal-icon { color:#fff; font-family:'Sora',sans-serif; font-weight:700; }
+.level-icon i, .modal-icon i { display:flex; align-items:center; justify-content:center; line-height:1; }

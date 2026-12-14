@@ -4,6 +4,8 @@
   <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <meta name="robots" content="noindex, nofollow"/>
   <title>Gestion des cours</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/fontawesome.min.css') }}"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/solid.min.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}"/>
   <script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>
 </head>
@@ -75,7 +77,7 @@
       <h2>Cours publiés</h2>
       {% for lv in levels %}
         <details {% if grouped[lv.id] %}open{% endif %}>
-          <summary>{{ lv.icon }} {{ lv.name }} <span class="count">{{ grouped[lv.id]|length }}</span></summary>
+          <summary>{% if lv.icon.startswith('fa-') %}<i class="{{ lv.icon }}" aria-hidden="true"></i>{% else %}{{ lv.icon }}{% endif %} {{ lv.name }} <span class="count">{{ grouped[lv.id]|length }}</span></summary>
           {% if grouped[lv.id] %}
             <ul class="courses">
               {% for c in grouped[lv.id] %}

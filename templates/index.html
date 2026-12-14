@@ -7,6 +7,8 @@
   <link rel="icon" href="{{ url_for('static', filename='images/logo.jpeg') }}"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/fontawesome.min.css') }}"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/solid.min.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}"/>
 </head>
 <body>
@@ -95,7 +97,7 @@
 <div class="modal-overlay" id="modal-overlay">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-head">
-      <div class="modal-icon" id="modal-icon" aria-hidden="true">📚</div>
+      <div class="modal-icon" id="modal-icon" aria-hidden="true"><i class="fa-solid fa-book-open"></i></div>
       <div>
         <div class="modal-title" id="modal-title">Cours</div>
         <div class="modal-sub" id="modal-sub"></div>

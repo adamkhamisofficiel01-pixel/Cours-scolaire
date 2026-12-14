@@ -70,15 +70,15 @@ IMAGES = {"png", "jpg", "jpeg"}
 
 # Niveaux repris de l'ancien site (id, nom, icône, sous-titre, catégorie, badge)
 LEVELS = [
-    ("6eme", "6ème", "6️⃣", "Collège · 1ʳᵉ année", "Collège", "Collège"),
-    ("5eme", "5ème", "5️⃣", "Collège · 2ᵉ année", "Collège", "Collège"),
-    ("4eme", "4ème", "4️⃣", "Collège · 3ᵉ année", "Collège", "Collège"),
-    ("3eme", "3ème", "3️⃣", "Collège · Brevet", "Collège", "Brevet"),
-    ("2nd", "2nde", "2️⃣", "Lycée · 1ʳᵉ année", "Lycée", "Lycée"),
-    ("1L", "1ère L", "📖", "Littéraire", "Lycée", "Lycée"),
-    ("1S", "1ère S", "🔬", "Scientifique", "Lycée", "Lycée"),
-    ("TA", "Tle A", "✒️", "Terminale Littéraire", "Terminale", "Bac"),
-    ("TDC", "Tle D/C", "π", "Sciences & Commerce", "Terminale", "Bac"),
+    ("6eme", "6ème", "fa-solid fa-6", "Collège · 1ʳᵉ année", "Collège", "Collège"),
+    ("5eme", "5ème", "fa-solid fa-5", "Collège · 2ᵉ année", "Collège", "Collège"),
+    ("4eme", "4ème", "fa-solid fa-4", "Collège · 3ᵉ année", "Collège", "Collège"),
+    ("3eme", "3ème", "fa-solid fa-3", "Collège · Brevet", "Collège", "Brevet"),
+    ("2nd", "2nde", "fa-solid fa-2", "Lycée · 1ʳᵉ année", "Lycée", "Lycée"),
+    ("1L", "1ère L", "fa-solid fa-book-open", "Littéraire", "Lycée", "Lycée"),
+    ("1S", "1ère S", "fa-solid fa-flask", "Scientifique", "Lycée", "Lycée"),
+    ("TA", "Tle A", "fa-solid fa-scroll", "Terminale Littéraire", "Terminale", "Bac"),
+    ("TDC", "Tle D/C", "fa-solid fa-square-root-variable", "Sciences & Commerce", "Terminale", "Bac"),
 ]
 
 SCHEMA = """
@@ -254,7 +254,7 @@ def remove_file(stored):
 # ── Sécurité : en-têtes, CSRF ───────────────────────────────────────────────
 CSP = ("default-src 'self'; script-src 'self'; "
        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-       "font-src https://fonts.gstatic.com; img-src 'self' data: blob:; "
+       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; "
        "frame-src 'self'; object-src 'self'; base-uri 'none'; "
        "form-action 'self'; frame-ancestors 'self'")
 

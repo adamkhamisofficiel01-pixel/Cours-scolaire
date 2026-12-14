@@ -31,6 +31,21 @@
 
   const fmtDate = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   const kindIcon = kind => (kind === 'pdf' ? '📕' : kind === 'image' ? '🖼️' : kind === 'other' ? '📎' : '📝');
+  const LEVEL_ICONS = {
+    '6eme': 'fa-solid fa-6',
+    '5eme': 'fa-solid fa-5',
+    '4eme': 'fa-solid fa-4',
+    '3eme': 'fa-solid fa-3',
+    '2nd': 'fa-solid fa-2',
+    '1L': 'fa-solid fa-book-open',
+    '1S': 'fa-solid fa-flask',
+    'TA': 'fa-solid fa-scroll',
+    'TDC': 'fa-solid fa-square-root-variable',
+  };
+  function levelIconNode(lv) {
+    const cls = LEVEL_ICONS[lv.id] || (lv.icon && lv.icon.startsWith('fa-') ? lv.icon : '');
+    return cls ? el('i', { class: cls, 'aria-hidden': 'true' }) : document.createTextNode(lv.icon || '');
+  }
 
   let toastTimer;
   function showToast(msg) {
@@ -130,7 +145,7 @@
       const card = el('button', { class: 'level-card', type: 'button', 'data-id': lv.id, 'data-name': lv.name },
         el('div', { class: 'level-badge', text: lv.badge }),
         visited.has(lv.id) ? el('div', { class: 'visited-dot', title: 'Déjà consulté' }) : null,
-        el('div', { class: 'level-icon', text: lv.icon }),
+        el('div', { class: 'level-icon' }, levelIconNode(lv)),
         el('div', { class: 'level-name', text: lv.name }),
         el('div', { class: 'level-sub', text: lv.sub }),
         el('div', { class: 'level-count' + (lv.count ? '' : ' empty'), text: label }));
@@ -158,7 +173,7 @@
     state.courseId = null;
     markVisited(lv.id);
 
-    $('#modal-icon').textContent = lv.icon;
+    $('#modal-icon').replaceChildren(levelIconNode(lv));
     $('#modal-title').textContent = 'Cours — ' + lv.name;
     $('#modal-sub').textContent = lv.sub.includes(lv.cat) ? lv.sub : lv.sub + ' · ' + lv.cat;
     $('#course-layout').classList.remove('has-selection', 'is-empty');
