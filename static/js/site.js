@@ -101,6 +101,14 @@
     $('#burger').setAttribute('aria-expanded', 'false');
   }
 
+  // Icône d'un niveau : classes Font Awesome -> balise <i>, sinon texte ou emoji.
+  function renderIcon(node, icon) {
+    node.replaceChildren();
+    if (/^fa-[a-z0-9 -]+$/.test(icon)) node.append(el('i', { class: icon, 'aria-hidden': 'true' }));
+    else node.textContent = icon;
+    return node;
+  }
+
   /* ── Grille des niveaux ──────────────────────────────────── */
   async function loadLevels() {
     const grid = $('#levels-grid');
@@ -130,7 +138,7 @@
       const card = el('button', { class: 'level-card', type: 'button', 'data-id': lv.id, 'data-name': lv.name },
         el('div', { class: 'level-badge', text: lv.badge }),
         visited.has(lv.id) ? el('div', { class: 'visited-dot', title: 'Déjà consulté' }) : null,
-        el('div', { class: 'level-icon', text: lv.icon }),
+        renderIcon(el('div', { class: 'level-icon' }), lv.icon),
         el('div', { class: 'level-name', text: lv.name }),
         el('div', { class: 'level-sub', text: lv.sub }),
         el('div', { class: 'level-count' + (lv.count ? '' : ' empty'), text: label }));
@@ -158,7 +166,7 @@
     state.courseId = null;
     markVisited(lv.id);
 
-    $('#modal-icon').textContent = lv.icon;
+    renderIcon($('#modal-icon'), lv.icon);
     $('#modal-title').textContent = 'Cours — ' + lv.name;
     $('#modal-sub').textContent = lv.sub.includes(lv.cat) ? lv.sub : lv.sub + ' · ' + lv.cat;
     $('#course-layout').classList.remove('has-selection', 'is-empty');
@@ -490,6 +498,14 @@
       obs.observe(node);
     });
   }
+
+  /* ── Hauteur visible (téléphones) ─────────────────────────── */
+  // Sur mobile, 100vh ignore les barres du navigateur : la fenêtre des cours déborderait sous elles.
+  // innerHeight donne la hauteur réellement visible (et ne bouge pas quand on zoome avec les doigts).
+  const syncHeight = () => document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
+  syncHeight();
+  window.addEventListener('resize', syncHeight);
+  window.addEventListener('orientationchange', () => setTimeout(syncHeight, 200));
 
   /* ── Démarrage ───────────────────────────────────────────── */
   $('#burger').addEventListener('click', () => {
