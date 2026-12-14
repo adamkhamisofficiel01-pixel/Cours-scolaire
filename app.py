@@ -26,7 +26,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 # ── Chemins et réglages ─────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = database.DATA_DIR
-DATA_DIR.mkdir(parents=True, exist_ok=True)
+if not database.IS_SERVERLESS:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "50"))
 MAX_TEXT_CHARS = 20_000_000                    # longueur max du texte d'un cours
@@ -63,6 +64,8 @@ LEVELS = [
 
 
 def init_db():
+    if database.IS_SERVERLESS and not database.USE_PG:
+        return
     con = database.connect()
     try:
         database.init_schema(con)
@@ -144,9 +147,12 @@ def now_iso():
 
 # ── Fichiers (Supabase Storage) ──────────────────────────────────────────────
 def _storage_config():
-    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
-    key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
-    bucket = os.environ.get("SUPABASE_BUCKET", "").strip()
+    raw_url = os.environ.get("SUPABASE_URL", "").strip().strip('"').strip("'").rstrip("/")
+    if raw_url.endswith("/rest/v1"):
+        raw_url = raw_url[:-8].rstrip("/")
+    url = raw_url
+    key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip().strip('"').strip("'")
+    bucket = os.environ.get("SUPABASE_BUCKET", "").strip().strip('"').strip("'")
     if not url or not key or not bucket:
         raise ValueError(
             "Configuration Supabase Storage incomplète "
