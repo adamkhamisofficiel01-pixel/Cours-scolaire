@@ -7,13 +7,15 @@
   <link rel="icon" href="{{ url_for('static', filename='images/logo.jpeg') }}"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/fontawesome.min.css') }}"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/solid.min.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}"/>
 </head>
 <body>
 
 <header>
   <a class="logo-wrap" href="#accueil" aria-label="Accueil">
-    <img src="{{ url_for('static', filename='images/logo.jpeg') }}" alt="Guiray fi Tchad"/>
+    <img src="{{ url_for('static', filename='images/logo.jpeg') }}" alt="Logo Guiray fi Tchad"/>
   </a>
   <div class="site-title">Guiray fi<br/><span>Tchad</span></div>
   <nav id="main-nav" aria-label="Navigation principale">

@@ -67,6 +67,15 @@ Ne mettez jamais `DATABASE_URL`, ni une clé `service_role`, dans le code ou dan
 - `DB_POOL_MAX` (défaut 4) limite les connexions par processus, `DB_CONNECT_TIMEOUT` (défaut 30 s) l'attente
   d'une connexion.
 
+## Icônes des niveaux
+
+Les icônes sont des balises `<i class="fa-solid fa-...">` (Font Awesome Free 7, hébergé dans
+`static/vendor/fontawesome/`, aucun service externe). Pour en changer une, modifiez la 3e valeur
+du niveau dans la liste `LEVELS` de `app.py` (par exemple `"fa-solid fa-atom"`) et relancez le site :
+la base est mise à jour toute seule. Un simple emoji (`"📖"`) fonctionne aussi. Catalogue des
+icônes : fontawesome.com/search?ic=free. Licence : icônes CC BY 4.0, polices SIL OFL 1.1, code MIT
+(`static/vendor/fontawesome/LICENSE.txt`).
+
 ## Utilisation
 
 - Ajouter un cours : niveau + titre + texte (jusqu'à 20 millions de caractères) et/ou fichier (PDF ou image).
