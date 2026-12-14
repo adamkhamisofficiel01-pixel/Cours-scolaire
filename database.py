@@ -1,9 +1,4 @@
-@'
-"""Couche base de données.
-
-- `DATABASE_URL` défini (postgresql://...)  ->  PostgreSQL (Supabase, Neon, ou tout autre).
-- `DATABASE_URL` absent en local            ->  SQLite local (data/school.db).
-"""
+"""Couche base de données."""
 import os
 import sqlite3
 import threading
@@ -201,4 +196,3 @@ def fix_sequences(db):
         db.execute("SELECT setval(pg_get_serial_sequence('courses', 'id'), "
                    "COALESCE((SELECT MAX(id) FROM courses), 0) + 1, false)")
         db.commit()
-'@ | Set-Content -Path database.py -Encoding utf8
