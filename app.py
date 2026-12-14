@@ -9,6 +9,7 @@ import mimetypes
 import os
 import secrets
 import sqlite3
+import database
 import sys
 import time
 import uuid
@@ -125,9 +126,10 @@ app.config.update(
 # ── Base de données ─────────────────────────────────────────────────────────
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
-        g.db.row_factory = sqlite3.Row
-        g.db.execute("PRAGMA foreign_keys=ON")
+        g.db = database.acquire()
+        if g.db.pg and not getattr(g.db, "_schema_ready", False):
+            database.init_schema(g.db)
+            g.db._schema_ready = True
     return g.db
 
 
@@ -135,7 +137,7 @@ def get_db():
 def close_db(_exc):
     db = g.pop("db", None)
     if db is not None:
-        db.close()
+        database.release(db)
 
 
 def get_setting(key):
