@@ -1,4 +1,4 @@
-"""Guiray fi Tchad : site des cours (Flask + SQLite ou PostgreSQL/Supabase).
+"""N'djamena University : site des cours (Flask + SQLite).
 
 Public  : consultation des cours, sans aucun compte ni lien de connexion.
 Admin   : ajout / suppression des cours, uniquement via une adresse secrète
@@ -8,25 +8,26 @@ import hmac
 import mimetypes
 import os
 import secrets
+import sqlite3
 import sys
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
 
-import database          # charge aussi le fichier .env : à garder AVANT toute lecture d'environnement
-from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
-                   render_template, request, session, url_for)
+from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
+                   request, send_from_directory, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
 # ── Chemins et réglages ─────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = database.DATA_DIR
+DEFAULT_DATA_DIR = Path("/tmp/data") if os.environ.get("VERCEL") else (BASE_DIR / "data")
+DATA_DIR = Path(os.environ.get("DATA_DIR", DEFAULT_DATA_DIR))
+UPLOAD_DIR = DATA_DIR / "uploads"
+DB_PATH = DATA_DIR / "school.db"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "50"))
 MAX_TEXT_CHARS = 20_000_000                    # longueur max du texte d'un cours
@@ -41,12 +42,6 @@ SIGNATURES = {
     "jpeg": (b"\xff\xd8\xff",),
 }
 IMAGES = {"png", "jpg", "jpeg"}
-CONTENT_TYPES = {
-    "pdf": "application/pdf",
-    "png": "image/png",
-    "jpg": "image/jpeg",
-    "jpeg": "image/jpeg",
-}
 
 # Niveaux repris de l'ancien site (id, nom, icône, sous-titre, catégorie, badge)
 LEVELS = [
@@ -61,31 +56,44 @@ LEVELS = [
     ("TDC", "Tle D/C", "π", "Sciences & Commerce", "Terminale", "Bac"),
 ]
 
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS levels (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, icon TEXT NOT NULL, sub TEXT NOT NULL,
+    cat TEXT NOT NULL, badge TEXT NOT NULL, position INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS courses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    level_id TEXT NOT NULL REFERENCES levels(id),
+    title TEXT NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    file_name TEXT,            -- nom d'origine (affiché)
+    file_stored TEXT,          -- nom aléatoire sur le disque
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_courses_level ON courses(level_id, id);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+"""
+
 
 def init_db():
-    con = database.connect()
-    try:
-        database.init_schema(con)
-        # La liste LEVELS ci-dessus fait foi : elle crée ou met à jour les niveaux
-        # (icônes, noms…) à chaque démarrage, sans toucher aux cours déjà publiés.
-        con.executemany(
-            "INSERT INTO levels VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
-            "name=excluded.name, icon=excluded.icon, sub=excluded.sub, cat=excluded.cat, "
-            "badge=excluded.badge, position=excluded.position",
-            [(*lv, i) for i, lv in enumerate(LEVELS)],
-        )
-        con.commit()
-    finally:
-        con.close()
+    con = sqlite3.connect(DB_PATH)
+    con.executescript(SCHEMA)
+    # La liste LEVELS ci-dessus fait foi : elle crée ou met à jour les niveaux
+    # (icônes, noms…) à chaque démarrage, sans toucher aux cours déjà publiés.
+    con.executemany(
+        "INSERT INTO levels VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
+        "name=excluded.name, icon=excluded.icon, sub=excluded.sub, cat=excluded.cat, "
+        "badge=excluded.badge, position=excluded.position",
+        [(*lv, i) for i, lv in enumerate(LEVELS)],
+    )
+    con.commit()
+    con.close()
 
 
 def load_secret_key():
-    env = os.environ.get("SECRET_KEY", "").strip()
+    env = os.environ.get("SECRET_KEY")
     if env:
         return env
-    # En environnement serverless (ex. Vercel), /var/task est en lecture seule
-    if os.environ.get("VERCEL"):
-        return secrets.token_hex(32)
     path = DATA_DIR / "secret_key"
     if not path.exists():
         path.write_text(secrets.token_hex(32))
@@ -116,9 +124,10 @@ app.config.update(
 
 # ── Base de données ─────────────────────────────────────────────────────────
 def get_db():
-    """Une connexion par requête (issue de la réserve de connexions en PostgreSQL)."""
     if "db" not in g:
-        g.db = database.acquire()
+        g.db = sqlite3.connect(DB_PATH)
+        g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA foreign_keys=ON")
     return g.db
 
 
@@ -126,7 +135,7 @@ def get_db():
 def close_db(_exc):
     db = g.pop("db", None)
     if db is not None:
-        database.release(db)
+        db.close()
 
 
 def get_setting(key):
@@ -142,25 +151,7 @@ def now_iso():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-# ── Fichiers (Supabase Storage) ──────────────────────────────────────────────
-def _storage_config():
-    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
-    key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
-    bucket = os.environ.get("SUPABASE_BUCKET", "").strip()
-    if not url or not key or not bucket:
-        raise ValueError(
-            "Configuration Supabase Storage incomplète "
-            "(SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_BUCKET)."
-        )
-    return url, key, bucket
-
-
-def _storage_object_url(stored_name):
-    url, _, bucket = _storage_config()
-    safe_name = urllib.parse.quote(Path(stored_name).name, safe="")
-    return f"{url}/storage/v1/object/{bucket}/{safe_name}"
-
-
+# ── Fichiers ────────────────────────────────────────────────────────────────
 def ext_of(name):
     return name.rsplit(".", 1)[-1].lower() if name and "." in name else ""
 
@@ -179,7 +170,7 @@ def clean_filename(raw):
 
 
 def save_upload(storage):
-    """Contrôle et envoie un fichier vers Supabase Storage. Retourne (nom_affiché, nom_stocké)."""
+    """Contrôle et enregistre un fichier. Retourne (nom_affiché, nom_stocké)."""
     shown = clean_filename(storage.filename)
     ext = ext_of(shown)
     if ext not in SIGNATURES:
@@ -194,84 +185,14 @@ def save_upload(storage):
     storage.stream.seek(0)
     if size > MAX_UPLOAD_MB * 1024 * 1024:
         raise ValueError(f"« {shown} » dépasse {MAX_UPLOAD_MB} Mo.")
-
-    _, key, _ = _storage_config()
     stored = f"{uuid.uuid4().hex}.{ext}"
-    payload = storage.stream.read()
-    ctype = CONTENT_TYPES.get(ext, "application/octet-stream")
-
-    req = urllib.request.Request(
-        _storage_object_url(stored),
-        data=payload,
-        method="POST",
-        headers={
-            "Authorization": f"Bearer {key}",
-            "apikey": key,
-            "Content-Type": ctype,
-            "x-upsert": "true",
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            if resp.status not in (200, 201):
-                raise ValueError(f"Échec d'envoi vers Supabase Storage (HTTP {resp.status}).")
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
-        raise ValueError(f"Erreur Supabase Storage ({exc.code}) : {detail}") from exc
-    except urllib.error.URLError as exc:
-        raise ValueError(f"Connexion impossible à Supabase Storage : {exc.reason}") from exc
-
+    storage.save(UPLOAD_DIR / stored)
     return shown, stored
 
 
-def fetch_storage_object(stored_name):
-    """Télécharge un fichier depuis Supabase Storage et retourne (octets, mimetype)."""
-    _, key, _ = _storage_config()
-    req = urllib.request.Request(
-        _storage_object_url(stored_name),
-        method="GET",
-        headers={
-            "Authorization": f"Bearer {key}",
-            "apikey": key,
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            data = resp.read()
-            ext = ext_of(stored_name)
-            ctype = CONTENT_TYPES.get(ext) or resp.headers.get("Content-Type") or "application/octet-stream"
-            return data, ctype
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            abort(404)
-        abort(502)
-    except urllib.error.URLError:
-        abort(502)
-
-
 def remove_file(stored):
-    if not stored:
-        return
-    try:
-        _, key, _ = _storage_config()
-    except ValueError:
-        return
-    req = urllib.request.Request(
-        _storage_object_url(stored),
-        method="DELETE",
-        headers={
-            "Authorization": f"Bearer {key}",
-            "apikey": key,
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=20):
-            return
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return
-    except urllib.error.URLError:
-        return
+    if stored:
+        (UPLOAD_DIR / stored).unlink(missing_ok=True)
 
 
 # ── Sécurité : en-têtes, CSRF ───────────────────────────────────────────────
@@ -381,16 +302,15 @@ def api_course(course_id):
 def serve_file(name):
     """Sert uniquement les fichiers rattachés à un cours, et seulement à la page du site
     (pas d'ouverture directe de l'adresse du fichier dans un onglet ou un lecteur PDF)."""
-    blocked = ("document", "iframe", "frame", "embed", "object")
+    # Seul le lecteur du site (static/js/site.js) envoie cet en-tête : l'adresse du fichier
+    # ouverte à la main, dans un onglet ou dans un lecteur PDF, ne donne rien.
     if request.headers.get("X-Reader") != "1" or \
-            request.headers.get("Sec-Fetch-Dest") in blocked:
+            request.headers.get("Sec-Fetch-Dest") in ("document", "iframe", "frame", "embed", "object"):
         abort(404)
-    row = get_db().execute(
-        "SELECT file_name FROM courses WHERE file_stored=?", (name,)).fetchone()
+    row = get_db().execute("SELECT file_name FROM courses WHERE file_stored=?", (name,)).fetchone()
     if not row:
         abort(404)
-    blob, ctype = fetch_storage_object(name)
-    resp = Response(blob, mimetype=ctype)
+    resp = send_from_directory(UPLOAD_DIR, name, as_attachment=False, max_age=0)
     resp.headers["Cache-Control"] = "no-store"        # pas de copie gardée par le navigateur
     resp.headers["Vary"] = "X-Reader"
     return resp
@@ -480,8 +400,8 @@ def admin_add(slug):
     verify_csrf()
     back = redirect(url_for("admin_dashboard", slug=slug))
     level_id = request.form.get("level_id", "")
-    title = request.form.get("title", "").replace("\x00", "").strip()     # PostgreSQL refuse le caractère NUL
-    content = request.form.get("content", "").replace("\x00", "").strip()
+    title = request.form.get("title", "").strip()
+    content = request.form.get("content", "").strip()
     upload = request.files.get("file")
     has_file = bool(upload and upload.filename)
 
@@ -568,25 +488,6 @@ def show_error(err):
 
 
 # ── Ligne de commande ───────────────────────────────────────────────────────
-def read_setting(key):
-    con = database.connect()
-    try:
-        row = con.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
-        return row["value"] if row else None
-    finally:
-        con.close()
-
-
-def save_setting(key, value):
-    con = database.connect()
-    try:
-        con.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
-                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
-        con.commit()
-    finally:
-        con.close()
-
-
 def cli_setup():
     import getpass
     pw = getpass.getpass("Nouveau mot de passe administrateur (10 caractères min.) : ")
@@ -594,18 +495,24 @@ def cli_setup():
         sys.exit("Trop court.")
     if pw != getpass.getpass("Confirmez le mot de passe : "):
         sys.exit("Les deux mots de passe ne correspondent pas.")
-    save_setting("password_hash", generate_password_hash(pw))
-    if "--new-slug" in sys.argv or read_setting("slug") is None:
-        save_setting("slug", secrets.token_urlsafe(9))
+    con = sqlite3.connect(DB_PATH)
+    put = "INSERT INTO settings VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
+    con.execute(put, ("password_hash", generate_password_hash(pw)))
+    if "--new-slug" in sys.argv or not con.execute("SELECT 1 FROM settings WHERE key='slug'").fetchone():
+        con.execute(put, ("slug", secrets.token_urlsafe(9)))
+    con.commit()
+    con.close()
     print("Mot de passe enregistré.")
     cli_show_url()
 
 
 def cli_show_url():
-    slug = read_setting("slug")
-    if not slug:
+    con = sqlite3.connect(DB_PATH)
+    row = con.execute("SELECT value FROM settings WHERE key='slug'").fetchone()
+    con.close()
+    if not row:
         sys.exit("Rien n'est configuré : lancez d'abord  python app.py setup")
-    print(f"Adresse d'administration (à garder secrète) :  /a/{slug}/")
+    print(f"Adresse d'administration (à garder secrète) :  /a/{row[0]}/")
 
 
 if __name__ == "__main__":
