@@ -1,4 +1,4 @@
-"""Guiray fi Tchad : site des cours (Flask + SQLite ou PostgreSQL/Supabase).
+"""N'djamena University : site des cours (Flask + SQLite).
 
 Public  : consultation des cours, sans aucun compte ni lien de connexion.
 Admin   : ajout / suppression des cours, uniquement via une adresse secrète
@@ -8,6 +8,7 @@ import hmac
 import mimetypes
 import os
 import secrets
+import sqlite3
 import sys
 import time
 import uuid
@@ -15,15 +16,16 @@ from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
 
-import database          # charge aussi le fichier .env : à garder AVANT toute lecture d'environnement
 from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
                    request, send_from_directory, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
 # ── Chemins et réglages ─────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = database.DATA_DIR
+DEFAULT_DATA_DIR = Path("/tmp/data") if os.environ.get("VERCEL") else (BASE_DIR / "data")
+DATA_DIR = Path(os.environ.get("DATA_DIR", DEFAULT_DATA_DIR))
 UPLOAD_DIR = DATA_DIR / "uploads"
+DB_PATH = DATA_DIR / "school.db"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -42,34 +44,50 @@ SIGNATURES = {
 IMAGES = {"png", "jpg", "jpeg"}
 
 # Niveaux repris de l'ancien site (id, nom, icône, sous-titre, catégorie, badge)
-# Icône : classes Font Awesome (balise <i>, ex. « fa-solid fa-6 ») ou, sinon, un simple texte/emoji.
 LEVELS = [
-    ("6eme", "6ème", "fa-solid fa-6", "Collège · 1ʳᵉ année", "Collège", "Collège"),
-    ("5eme", "5ème", "fa-solid fa-5", "Collège · 2ᵉ année", "Collège", "Collège"),
-    ("4eme", "4ème", "fa-solid fa-4", "Collège · 3ᵉ année", "Collège", "Collège"),
-    ("3eme", "3ème", "fa-solid fa-3", "Collège · Brevet", "Collège", "Brevet"),
-    ("2nd", "2nde", "fa-solid fa-2", "Lycée · 1ʳᵉ année", "Lycée", "Lycée"),
+    ("6eme", "6ème", "6️⃣", "Collège · 1ʳᵉ année", "Collège", "Collège"),
+    ("5eme", "5ème", "5️⃣", "Collège · 2ᵉ année", "Collège", "Collège"),
+    ("4eme", "4ème", "4️⃣", "Collège · 3ᵉ année", "Collège", "Collège"),
+    ("3eme", "3ème", "3️⃣", "Collège · Brevet", "Collège", "Brevet"),
+    ("2nd", "2nde", "2️⃣", "Lycée · 1ʳᵉ année", "Lycée", "Lycée"),
     ("1L", "1ère L", "📖", "Littéraire", "Lycée", "Lycée"),
     ("1S", "1ère S", "🔬", "Scientifique", "Lycée", "Lycée"),
-    ("TA", "Tle A", "fa-solid fa-book-bookmark", "Terminale Littéraire", "Terminale", "Bac"),
-    ("TDC", "Tle D/C", "fa-solid fa-square-root-variable", "Sciences & Commerce", "Terminale", "Bac"),
+    ("TA", "Tle A", "✒️", "Terminale Littéraire", "Terminale", "Bac"),
+    ("TDC", "Tle D/C", "π", "Sciences & Commerce", "Terminale", "Bac"),
 ]
 
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS levels (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, icon TEXT NOT NULL, sub TEXT NOT NULL,
+    cat TEXT NOT NULL, badge TEXT NOT NULL, position INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS courses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    level_id TEXT NOT NULL REFERENCES levels(id),
+    title TEXT NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    file_name TEXT,            -- nom d'origine (affiché)
+    file_stored TEXT,          -- nom aléatoire sur le disque
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_courses_level ON courses(level_id, id);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+"""
+
+
 def init_db():
-    con = database.connect()
-    try:
-        database.init_schema(con)
-        # La liste LEVELS ci-dessus fait foi : elle crée ou met à jour les niveaux
-        # (icônes, noms…) à chaque démarrage, sans toucher aux cours déjà publiés.
-        con.executemany(
-            "INSERT INTO levels VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
-            "name=excluded.name, icon=excluded.icon, sub=excluded.sub, cat=excluded.cat, "
-            "badge=excluded.badge, position=excluded.position",
-            [(*lv, i) for i, lv in enumerate(LEVELS)],
-        )
-        con.commit()
-    finally:
-        con.close()
+    con = sqlite3.connect(DB_PATH)
+    con.executescript(SCHEMA)
+    # La liste LEVELS ci-dessus fait foi : elle crée ou met à jour les niveaux
+    # (icônes, noms…) à chaque démarrage, sans toucher aux cours déjà publiés.
+    con.executemany(
+        "INSERT INTO levels VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
+        "name=excluded.name, icon=excluded.icon, sub=excluded.sub, cat=excluded.cat, "
+        "badge=excluded.badge, position=excluded.position",
+        [(*lv, i) for i, lv in enumerate(LEVELS)],
+    )
+    con.commit()
+    con.close()
 
 
 def load_secret_key():
@@ -106,9 +124,10 @@ app.config.update(
 
 # ── Base de données ─────────────────────────────────────────────────────────
 def get_db():
-    """Une connexion par requête (issue de la réserve de connexions en PostgreSQL)."""
     if "db" not in g:
-        g.db = database.acquire()
+        g.db = sqlite3.connect(DB_PATH)
+        g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA foreign_keys=ON")
     return g.db
 
 
@@ -116,7 +135,7 @@ def get_db():
 def close_db(_exc):
     db = g.pop("db", None)
     if db is not None:
-        database.release(db)
+        db.close()
 
 
 def get_setting(key):
@@ -179,7 +198,7 @@ def remove_file(stored):
 # ── Sécurité : en-têtes, CSRF ───────────────────────────────────────────────
 CSP = ("default-src 'self'; script-src 'self'; "
        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; "
+       "font-src https://fonts.gstatic.com; img-src 'self' data: blob:; "
        "frame-src 'self'; object-src 'self'; base-uri 'none'; "
        "form-action 'self'; frame-ancestors 'self'")
 
@@ -285,12 +304,10 @@ def serve_file(name):
     (pas d'ouverture directe de l'adresse du fichier dans un onglet ou un lecteur PDF)."""
     # Seul le lecteur du site (static/js/site.js) envoie cet en-tête : l'adresse du fichier
     # ouverte à la main, dans un onglet ou dans un lecteur PDF, ne donne rien.
-    blocked = ("document", "iframe", "frame", "embed", "object")
     if request.headers.get("X-Reader") != "1" or \
-            request.headers.get("Sec-Fetch-Dest") in blocked:
+            request.headers.get("Sec-Fetch-Dest") in ("document", "iframe", "frame", "embed", "object"):
         abort(404)
-    row = get_db().execute(
-        "SELECT file_name FROM courses WHERE file_stored=?", (name,)).fetchone()
+    row = get_db().execute("SELECT file_name FROM courses WHERE file_stored=?", (name,)).fetchone()
     if not row:
         abort(404)
     resp = send_from_directory(UPLOAD_DIR, name, as_attachment=False, max_age=0)
@@ -383,8 +400,8 @@ def admin_add(slug):
     verify_csrf()
     back = redirect(url_for("admin_dashboard", slug=slug))
     level_id = request.form.get("level_id", "")
-    title = request.form.get("title", "").replace("\x00", "").strip()     # PostgreSQL refuse le caractère NUL
-    content = request.form.get("content", "").replace("\x00", "").strip()
+    title = request.form.get("title", "").strip()
+    content = request.form.get("content", "").strip()
     upload = request.files.get("file")
     has_file = bool(upload and upload.filename)
 
@@ -471,25 +488,6 @@ def show_error(err):
 
 
 # ── Ligne de commande ───────────────────────────────────────────────────────
-def read_setting(key):
-    con = database.connect()
-    try:
-        row = con.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
-        return row["value"] if row else None
-    finally:
-        con.close()
-
-
-def save_setting(key, value):
-    con = database.connect()
-    try:
-        con.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
-                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
-        con.commit()
-    finally:
-        con.close()
-
-
 def cli_setup():
     import getpass
     pw = getpass.getpass("Nouveau mot de passe administrateur (10 caractères min.) : ")
@@ -497,18 +495,24 @@ def cli_setup():
         sys.exit("Trop court.")
     if pw != getpass.getpass("Confirmez le mot de passe : "):
         sys.exit("Les deux mots de passe ne correspondent pas.")
-    save_setting("password_hash", generate_password_hash(pw))
-    if "--new-slug" in sys.argv or read_setting("slug") is None:
-        save_setting("slug", secrets.token_urlsafe(9))
+    con = sqlite3.connect(DB_PATH)
+    put = "INSERT INTO settings VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
+    con.execute(put, ("password_hash", generate_password_hash(pw)))
+    if "--new-slug" in sys.argv or not con.execute("SELECT 1 FROM settings WHERE key='slug'").fetchone():
+        con.execute(put, ("slug", secrets.token_urlsafe(9)))
+    con.commit()
+    con.close()
     print("Mot de passe enregistré.")
     cli_show_url()
 
 
 def cli_show_url():
-    slug = read_setting("slug")
-    if not slug:
+    con = sqlite3.connect(DB_PATH)
+    row = con.execute("SELECT value FROM settings WHERE key='slug'").fetchone()
+    con.close()
+    if not row:
         sys.exit("Rien n'est configuré : lancez d'abord  python app.py setup")
-    print(f"Adresse d'administration (à garder secrète) :  /a/{slug}/")
+    print(f"Adresse d'administration (à garder secrète) :  /a/{row[0]}/")
 
 
 if __name__ == "__main__":
