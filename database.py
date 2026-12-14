@@ -1,8 +1,10 @@
-@'
 """Couche base de données.
 
-- `DATABASE_URL` défini (postgresql://...)  ->  PostgreSQL (Supabase, Neon, ou tout autre).
-- `DATABASE_URL` absent en local            ->  SQLite local (data/school.db).
+* `DATABASE_URL` défini (postgresql://...)  ->  PostgreSQL (Supabase, Neon, ou tout autre).
+* `DATABASE_URL` absent                     ->  SQLite local (data/school.db).
+
+Le reste de l'application écrit ses requêtes une seule fois, avec des `?` comme
+paramètres et des lignes lisibles par nom (row["title"]) : cette couche adapte.
 """
 import os
 import sqlite3
@@ -26,20 +28,10 @@ def load_env_file(path=BASE_DIR / ".env"):
 
 load_env_file()          # doit s'exécuter avant toute lecture de variable d'environnement
 
-
-def _normalize_db_url(raw):
-    val = (raw or "").strip().strip('"').strip("'")
-    if val.startswith("postgres://"):
-        val = "postgresql://" + val[len("postgres://"):]
-    return val
-
-
-DATABASE_URL = _normalize_db_url(os.environ.get("DATABASE_URL", ""))
-if DATABASE_URL and not DATABASE_URL.startswith("postgresql://"):
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+USE_PG = DATABASE_URL.startswith(("postgres://", "postgresql://"))
+if DATABASE_URL and not USE_PG:
     raise RuntimeError("DATABASE_URL doit commencer par postgresql://")
-
-USE_PG = bool(DATABASE_URL)
-IS_SERVERLESS = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", BASE_DIR / "data"))
 SQLITE_PATH = DATA_DIR / "school.db"
@@ -80,6 +72,10 @@ SCHEMA_PG = [
     )""",
     "CREATE INDEX IF NOT EXISTS idx_courses_level ON courses(level_id, id)",
     "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    # Verrouillage : sur Supabase, les tables du schéma `public` peuvent être lues et modifiées depuis
+    # l'extérieur par son API intégrée (clé « anon »). Notre site se connecte directement à PostgreSQL
+    # (rôle propriétaire, qui n'est pas concerné) : on interdit donc tout accès aux autres rôles.
+    # La table `settings` contient le mot de passe haché et l'adresse secrète de l'administration.
     """DO $$
     DECLARE t text;
     BEGIN
@@ -135,10 +131,6 @@ def connect():
         conn = psycopg.connect(DATABASE_URL, row_factory=dict_row, prepare_threshold=None,
                                connect_timeout=CONNECT_TIMEOUT)
         return Db(conn, True)
-    if IS_SERVERLESS:
-        raise RuntimeError(
-            "DATABASE_URL est absent ou vide sur Vercel : impossible d'utiliser SQLite en lecture seule."
-        )
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(SQLITE_PATH)
     conn.row_factory = sqlite3.Row
@@ -201,4 +193,3 @@ def fix_sequences(db):
         db.execute("SELECT setval(pg_get_serial_sequence('courses', 'id'), "
                    "COALESCE((SELECT MAX(id) FROM courses), 0) + 1, false)")
         db.commit()
-'@ | Set-Content -Path database.py -Encoding utf8
