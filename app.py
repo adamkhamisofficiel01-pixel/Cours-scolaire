@@ -7,6 +7,30 @@ Admin   : ajout / suppression des cours, uniquement via une adresse secrète
 import hmac
 import mimetypes
 import os
+import mimetypes
+import urllib.error
+import urllib.parse
+import urllib.request
+
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
+SUPABASE_BUCKET = os.environ.get("SUPABASE_BUCKET", "")
+
+def _supabase_storage_ready():
+    return bool(SUPABASE_URL and SUPABASE_SERVICE_KEY and SUPABASE_BUCKET)
+
+def _supabase_object_url(stored_name):
+    encoded = urllib.parse.quote(stored_name)
+    return f"{SUPABASE_URL}/storage/v1/object/{SUPABASE_BUCKET}/{encoded}"
+
+def _supabase_headers(content_type=None, upsert=False):
+    h = {"Authorization": f"Bearer {SUPABASE_SERVICE_KEY}", "apikey": SUPABASE_SERVICE_KEY}
+    if content_type:
+        h["Content-Type"] = content_type
+    if upsert:
+        h["x-upsert"] = "true"
+    return h
+
 import secrets
 import sqlite3
 import database
@@ -188,12 +212,42 @@ def save_upload(storage):
     if size > MAX_UPLOAD_MB * 1024 * 1024:
         raise ValueError(f"« {shown} » dépasse {MAX_UPLOAD_MB} Mo.")
     stored = f"{uuid.uuid4().hex}.{ext}"
-    storage.save(UPLOAD_DIR / stored)
+    if _supabase_storage_ready():
+        raw = storage.stream.read()
+        storage.stream.seek(0)
+        ctype = storage.mimetype or mimetypes.guess_type(stored)[0] or "application/octet-stream"
+        req = urllib.request.Request(
+            _supabase_object_url(stored),
+            data=raw,
+            headers=_supabase_headers(content_type=ctype, upsert=True),
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30):
+                pass
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(f"Erreur upload Supabase Storage ({exc.code})") from exc
+    else:
+        storage.save(UPLOAD_DIR / stored)
     return shown, stored
 
 
 def remove_file(stored):
-    if stored:
+    if not stored:
+        return
+    if _supabase_storage_ready():
+        req = urllib.request.Request(
+            _supabase_object_url(stored),
+            headers=_supabase_headers(),
+            method="DELETE",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15):
+                pass
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (400, 404):
+                raise RuntimeError(f"Erreur suppression Supabase Storage ({exc.code})") from exc
+    else:
         (UPLOAD_DIR / stored).unlink(missing_ok=True)
 
 
@@ -312,7 +366,23 @@ def serve_file(name):
     row = get_db().execute("SELECT file_name FROM courses WHERE file_stored=?", (name,)).fetchone()
     if not row:
         abort(404)
-    resp = send_from_directory(UPLOAD_DIR, name, as_attachment=False, max_age=0)
+    if _supabase_storage_ready():
+        req = urllib.request.Request(
+            _supabase_object_url(name),
+            headers=_supabase_headers(),
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as remote:
+                payload = remote.read()
+                ctype = remote.headers.get("Content-Type") or mimetypes.guess_type(name)[0] or "application/pdf"
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                abort(404)
+            raise RuntimeError(f"Erreur lecture Supabase Storage ({exc.code})") from exc
+        resp = Response(payload, status=200, mimetype=ctype)
+    else:
+        resp = send_from_directory(UPLOAD_DIR, name, as_attachment=False, max_age=0)
     resp.headers["Cache-Control"] = "no-store"        # pas de copie gardée par le navigateur
     resp.headers["Vary"] = "X-Reader"
     return resp
