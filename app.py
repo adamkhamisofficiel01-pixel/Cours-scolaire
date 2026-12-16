@@ -35,6 +35,7 @@ import secrets
 import sqlite3
 import database
 import sys
+import threading
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -42,7 +43,7 @@ from functools import wraps
 from pathlib import Path
 
 from flask import (Response, Flask, abort, flash, g, jsonify, redirect, render_template,
-                   request, send_from_directory, session, url_for)
+                   request, send_from_directory, session, stream_with_context, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
 # ── Chemins et réglages ─────────────────────────────────────────────────────
@@ -133,7 +134,8 @@ def load_secret_key():
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 
-init_db()
+if not database.USE_PG:
+    init_db()
 app = Flask(__name__)
 app.config.update(
     SECRET_KEY=load_secret_key(),
@@ -148,12 +150,19 @@ app.config.update(
 
 
 # ── Base de données ─────────────────────────────────────────────────────────
+_schema_ready = False
+_schema_lock = threading.Lock()
+
+
 def get_db():
+    global _schema_ready
     if "db" not in g:
         g.db = database.acquire()
-        if g.db.pg and not getattr(g.db, "_schema_ready", False):
-            database.init_schema(g.db)
-            g.db._schema_ready = True
+        if g.db.pg and not _schema_ready:
+            with _schema_lock:
+                if not _schema_ready:
+                    database.init_schema(g.db)
+                    _schema_ready = True
     return g.db
 
 
@@ -269,7 +278,7 @@ def security_headers(resp):
         resp.headers["Cache-Control"] = "no-store"
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
     elif request.path.startswith("/api/"):
-        resp.headers["Cache-Control"] = "no-cache"
+        resp.headers["Cache-Control"] = "public, max-age=30, stale-while-revalidate=120"
     return resp
 
 
@@ -340,15 +349,22 @@ def api_levels():
 @app.get("/api/levels/<level_id>/courses")
 def api_level_courses(level_id):
     db = get_db()
-    if not db.execute("SELECT 1 FROM levels WHERE id=?", (level_id,)).fetchone():
+    rows = db.execute(
+        "SELECT id, title, file_name, created_at FROM courses WHERE level_id=? ORDER BY id",
+        (level_id,),
+    ).fetchall()
+    if not rows and not db.execute("SELECT 1 FROM levels WHERE id=?", (level_id,)).fetchone():
         abort(404)
-    rows = db.execute("SELECT * FROM courses WHERE level_id=? ORDER BY id", (level_id,)).fetchall()
     return jsonify([course_json(r) for r in rows])
 
 
 @app.get("/api/courses/<int:course_id>")
 def api_course(course_id):
-    row = get_db().execute("SELECT * FROM courses WHERE id=?", (course_id,)).fetchone()
+    row = get_db().execute(
+        "SELECT id, level_id, title, content, file_name, file_stored, created_at "
+        "FROM courses WHERE id=?",
+        (course_id,),
+    ).fetchone()
     if not row:
         abort(404)
     return jsonify(course_json(row, full=True))
@@ -363,27 +379,48 @@ def serve_file(name):
     if request.headers.get("X-Reader") != "1" or \
             request.headers.get("Sec-Fetch-Dest") in ("document", "iframe", "frame", "embed", "object"):
         abort(404)
-    row = get_db().execute("SELECT file_name FROM courses WHERE file_stored=?", (name,)).fetchone()
+    row = get_db().execute("SELECT 1 FROM courses WHERE file_stored=?", (name,)).fetchone()
     if not row:
         abort(404)
     if _supabase_storage_ready():
+        req_headers = _supabase_headers()
+        range_header = request.headers.get("Range")
+        if range_header:
+            req_headers["Range"] = range_header
         req = urllib.request.Request(
             _supabase_object_url(name),
-            headers=_supabase_headers(),
+            headers=req_headers,
             method="GET",
         )
         try:
-            with urllib.request.urlopen(req, timeout=30) as remote:
-                payload = remote.read()
-                ctype = remote.headers.get("Content-Type") or mimetypes.guess_type(name)[0] or "application/pdf"
+            remote = urllib.request.urlopen(req, timeout=30)
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 abort(404)
+            if exc.code == 416:
+                return Response(status=416)
             raise RuntimeError(f"Erreur lecture Supabase Storage ({exc.code})") from exc
-        resp = Response(payload, status=200, mimetype=ctype)
+
+        ctype = remote.headers.get("Content-Type") or mimetypes.guess_type(name)[0] or "application/pdf"
+
+        def stream_chunks():
+            try:
+                while True:
+                    chunk = remote.read(65536)
+                    if not chunk:
+                        break
+                    yield chunk
+            finally:
+                remote.close()
+
+        resp = Response(stream_with_context(stream_chunks()), status=remote.status, mimetype=ctype)
+        for hdr in ("Content-Length", "Content-Range"):
+            if remote.headers.get(hdr):
+                resp.headers[hdr] = remote.headers[hdr]
+        resp.headers["Accept-Ranges"] = remote.headers.get("Accept-Ranges") or "bytes"
     else:
         resp = send_from_directory(UPLOAD_DIR, name, as_attachment=False, max_age=0)
-    resp.headers["Cache-Control"] = "no-store"        # pas de copie gardée par le navigateur
+    resp.headers["Cache-Control"] = "private, max-age=300"
     resp.headers["Vary"] = "X-Reader"
     return resp
 
@@ -459,6 +496,7 @@ def admin_dashboard(slug):
     for c in db.execute("SELECT * FROM courses ORDER BY id").fetchall():
         grouped[c["level_id"]].append(c)
     return render_template("admin.html", levels=levels, grouped=grouped, slug=slug,
+                           level_icons={lv[0]: lv[2] for lv in LEVELS},
                            max_mb=MAX_UPLOAD_MB, total=sum(len(v) for v in grouped.values()))
 
 

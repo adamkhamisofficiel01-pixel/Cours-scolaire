@@ -36,7 +36,7 @@
     <section class="hero">
       <div class="hero-bg"></div>
       <div class="hero-content">
-        <div class="hero-tag">📚 Formations 100 % gratuites</div>
+        <div class="hero-tag"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Formations 100 % gratuites</div>
         <h1>Bienvenue à<br/><em>Guiray fi Tchad</em></h1>
         <p>Nous dispensons des formations de qualité, accessibles à tous,<br/>pour bâtir l'avenir du Tchad.</p>
         <a class="btn-main" href="#cours">Voir les cours →</a>
@@ -55,10 +55,10 @@
       <p class="section-sub">Une plateforme pensée pour l'étudiant tchadien.</p>
       <div class="divider"></div>
       <div class="features">
-        <div class="feat-card"><div class="feat-icon">🎓</div><h3>Qualité académique</h3><p>Cours structurés par niveau, du collège au lycée, préparés par des enseignants qualifiés.</p></div>
-        <div class="feat-card"><div class="feat-icon">📱</div><h3>Accès partout</h3><p>Disponible sur mobile, tablette et ordinateur. Vos cours toujours à portée de main.</p></div>
-        <div class="feat-card"><div class="feat-icon">🆓</div><h3>100 % gratuit</h3><p>Aucun frais d'inscription. L'éducation est un droit, pas un privilège.</p></div>
-        <div class="feat-card"><div class="feat-icon">🔒</div><h3>Votre progression</h3><p>L'application mémorise les niveaux consultés grâce à une base de données locale sur votre appareil.</p></div>
+        <div class="feat-card"><div class="feat-icon" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></div><h3>Qualité académique</h3><p>Cours structurés par niveau, du collège au lycée, préparés par des enseignants qualifiés.</p></div>
+        <div class="feat-card"><div class="feat-icon" aria-hidden="true"><i class="fa-solid fa-mobile-screen-button"></i></div><h3>Accès partout</h3><p>Disponible sur mobile, tablette et ordinateur. Vos cours toujours à portée de main.</p></div>
+        <div class="feat-card"><div class="feat-icon" aria-hidden="true"><i class="fa-solid fa-gift"></i></div><h3>100 % gratuit</h3><p>Aucun frais d'inscription. L'éducation est un droit, pas un privilège.</p></div>
+        <div class="feat-card"><div class="feat-icon" aria-hidden="true"><i class="fa-solid fa-lock"></i></div><h3>Votre progression</h3><p>L'application mémorise les niveaux consultés grâce à une base de données locale sur votre appareil.</p></div>
       </div>
     </div>
   </div>
@@ -70,9 +70,9 @@
       <p class="section-sub">Choisissez un niveau, puis cliquez sur un cours pour le lire directement ici, sans quitter la page.</p>
       <div class="divider"></div>
       <div class="search-wrap">
-        <span aria-hidden="true">🔍</span>
+        <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
         <input type="text" id="level-search" placeholder="Rechercher un niveau…" aria-label="Rechercher un niveau" autocomplete="off"/>
-        <button type="button" id="search-clear" class="modal-close" style="display:none" aria-label="Effacer la recherche">✕</button>
+        <button type="button" id="search-clear" class="modal-close" style="display:none" aria-label="Effacer la recherche"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
       <div class="levels-grid" id="levels-grid"></div>
     </div>
@@ -84,7 +84,7 @@
       <h2 class="section-title">Préparation aux examens</h2>
       <div class="divider"></div>
       <div class="prepa-empty">
-        <div class="empty-icon">🚧</div>
+        <div class="empty-icon" aria-hidden="true"><i class="fa-solid fa-person-digging"></i></div>
         <h2>Bientôt disponible</h2>
         <p>Les ressources de préparation aux examens sont en cours de préparation. Revenez bientôt !</p>
         <a class="btn-main" href="#accueil" style="margin-top:12px;">← Retour à l'accueil</a>
@@ -102,7 +102,7 @@
         <div class="modal-title" id="modal-title">Cours</div>
         <div class="modal-sub" id="modal-sub"></div>
       </div>
-      <button class="modal-close" id="modal-close" type="button" aria-label="Fermer">✕</button>
+      <button class="modal-close" id="modal-close" type="button" aria-label="Fermer"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
     </div>
     <div class="course-layout" id="course-layout">
       <nav class="course-list" id="course-list" aria-label="Cours de ce niveau"></nav>
@@ -114,12 +114,13 @@
 <footer>
   <img class="footer-logo" src="{{ url_for('static', filename='images/logo.jpeg') }}" alt=""/>
   <br/>
-  <a href="https://wa.me/23563512047" class="footer-contact" target="_blank" rel="noopener">💬 Nous contacter sur WhatsApp</a>
+  <a href="https://wa.me/23563512047" class="footer-contact" target="_blank" rel="noopener"><i class="fa-solid fa-comments" aria-hidden="true"></i> Nous contacter sur WhatsApp</a>
   <div class="footer-copy">By Adam Khamis Djimet</div>
   <div class="footer-copy">Copyright © 2026 Nangboyoum. Tous droits réservés.</div>
 </footer>
 
 <div id="toast" role="status"></div>
 <script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
+<script src="/_vercel/insights/script.js" defer></script>
 </body>
 </html>

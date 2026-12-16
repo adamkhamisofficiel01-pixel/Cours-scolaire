@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS courses (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_courses_level ON courses(level_id, id);
+CREATE INDEX IF NOT EXISTS idx_courses_file_stored ON courses(file_stored);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
@@ -71,6 +72,7 @@ SCHEMA_PG = [
         created_at TEXT NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_courses_level ON courses(level_id, id)",
+    "CREATE INDEX IF NOT EXISTS idx_courses_file_stored ON courses(file_stored) WHERE file_stored IS NOT NULL",
     "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
     # Verrouillage : sur Supabase, les tables du schéma `public` peuvent être lues et modifiées depuis
     # l'extérieur par son API intégrée (clé « anon »). Notre site se connecte directement à PostgreSQL

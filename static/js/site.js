@@ -1,3 +1,5 @@
+window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+
 (() => {
   'use strict';
 
@@ -9,6 +11,8 @@
   const PDFJS = '/static/vendor/pdfjs/';
   const READER = { 'X-Reader': '1' };            // le serveur ne sert les fichiers qu'au lecteur du site
   const state = { levels: [], level: null, courses: [], courseId: null, lastFocus: null, zoom: loadZoom(), applyZoom: null, cleanup: null };
+  const coursesCache = new Map();
+  const courseCache = new Map();
 
   /* ── Utilitaires ─────────────────────────────────────────── */
   function el(tag, attrs = {}, ...children) {
@@ -30,7 +34,12 @@
   }
 
   const fmtDate = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-  const kindIcon = kind => (kind === 'pdf' ? '📕' : kind === 'image' ? '🖼️' : kind === 'other' ? '📎' : '📝');
+  const kindIconClass = kind => (
+    kind === 'pdf' ? 'fa-solid fa-file-pdf'
+      : kind === 'image' ? 'fa-solid fa-image'
+        : kind === 'other' ? 'fa-solid fa-paperclip'
+          : 'fa-solid fa-file-lines'
+  );
   const LEVEL_ICONS = {
     '6eme': 'fa-solid fa-6',
     '5eme': 'fa-solid fa-5',
@@ -102,7 +111,11 @@
     if (page === 'cours' && id) {
       if (state.courseId !== id || !$('#modal-overlay').classList.contains('open')) {
         try {
-          const course = await api('/api/courses/' + id);
+          let course = courseCache.get(id);
+          if (!course) {
+            course = await api('/api/courses/' + id);
+            courseCache.set(id, course);
+          }
           await openLevel(course.level_id, course.id);
         } catch { showToast('Ce cours est introuvable.'); history.replaceState(null, '', '#cours'); }
       }
@@ -117,8 +130,12 @@
   }
 
   /* ── Grille des niveaux ──────────────────────────────────── */
-  async function loadLevels() {
+  async function loadLevels(force = false) {
     const grid = $('#levels-grid');
+    if (state.levels.length && !force) {
+      renderLevels(await getVisited());
+      return;
+    }
     if (!state.levels.length) grid.replaceChildren(el('p', { class: 'grid-state', text: 'Chargement…' }));
     try {
       state.levels = await api('/api/levels');
@@ -126,7 +143,7 @@
       grid.replaceChildren(el('div', { class: 'grid-state' },
         el('p', { text: 'Impossible de charger les niveaux.' }),
         el('button', { class: 'viewer-btn retry', type: 'button', text: 'Réessayer' })));
-      $('.retry', grid).addEventListener('click', loadLevels);
+      $('.retry', grid).addEventListener('click', () => loadLevels(true));
       return;
     }
     renderLevels(await getVisited());
@@ -188,16 +205,22 @@
     history.replaceState(null, '', '#cours');
 
     const list = $('#course-list');
-    list.replaceChildren(el('div', { class: 'list-state' }, el('div', { class: 'spinner', style: 'margin:0 auto 10px' }), 'Chargement…'));
-    try {
-      state.courses = await api(`/api/levels/${encodeURIComponent(lv.id)}/courses`);
-    } catch {
-      list.replaceChildren(el('div', { class: 'list-state' },
-        el('p', { text: 'Impossible de charger les cours.' }),
-        el('button', { class: 'viewer-btn retry', type: 'button', text: 'Réessayer' })));
-      $('.retry', list).addEventListener('click', () => openLevel(levelId, courseId));
-      return;
+    if (coursesCache.has(lv.id)) {
+      state.courses = coursesCache.get(lv.id);
+    } else {
+      list.replaceChildren(el('div', { class: 'list-state' }, el('div', { class: 'spinner', style: 'margin:0 auto 10px' }), 'Chargement…'));
+      try {
+        state.courses = await api(`/api/levels/${encodeURIComponent(lv.id)}/courses`);
+        coursesCache.set(lv.id, state.courses);
+      } catch {
+        list.replaceChildren(el('div', { class: 'list-state' },
+          el('p', { text: 'Impossible de charger les cours.' }),
+          el('button', { class: 'viewer-btn retry', type: 'button', text: 'Réessayer' })));
+        $('.retry', list).addEventListener('click', () => openLevel(levelId, courseId));
+        return;
+      }
     }
+    if (state.courses.some(c => c.file_kind === 'pdf')) loadPdfJs().catch(() => {});
     renderCourseList();
     // Affichage direct : le cours demandé, sinon le premier (sur mobile la liste d'abord,
     // sauf s'il n'y a qu'un seul cours)
@@ -214,7 +237,8 @@
     }
     list.replaceChildren(...state.courses.map(c => {
       const btn = el('button', { class: 'course-item', type: 'button', 'data-id': c.id, 'aria-current': String(c.id === state.courseId) },
-        el('span', { class: 'course-item-icon', 'aria-hidden': 'true', text: kindIcon(c.file_kind) }),
+        el('span', { class: 'course-item-icon kind-' + (c.file_kind || 'text'), 'aria-hidden': 'true' },
+          el('i', { class: kindIconClass(c.file_kind), 'aria-hidden': 'true' })),
         el('span', {},
           el('span', { class: 'course-item-title', text: c.title }),
           el('span', { class: 'course-item-date', text: fmtDate(c.created_at) })));
@@ -229,11 +253,20 @@
     $('#course-layout').classList.add('has-selection');
     document.querySelectorAll('.course-item').forEach(b => b.setAttribute('aria-current', String(Number(b.dataset.id) === id)));
     const viewer = $('#course-viewer');
-    viewer.replaceChildren(el('div', { class: 'viewer-empty' }, el('div', { class: 'spinner', style: 'margin:0 auto 10px' }), 'Chargement du cours…'));
     viewer.scrollTop = 0;
     history.replaceState(null, '', '#cours/' + id);
+    const cached = courseCache.get(id);
+    if (cached) {
+      renderViewer(cached);
+      return;
+    }
+    const meta = state.courses.find(c => c.id === id);
+    if (meta && meta.file_kind === 'pdf') loadPdfJs().catch(() => {});
+    viewer.replaceChildren(el('div', { class: 'viewer-empty' }, el('div', { class: 'spinner', style: 'margin:0 auto 10px' }), 'Chargement du cours…'));
     try {
-      renderViewer(await api('/api/courses/' + id));
+      const course = await api('/api/courses/' + id);
+      courseCache.set(id, course);
+      renderViewer(course);
     } catch {
       if (state.courseId !== id) return;
       viewer.replaceChildren(el('div', { class: 'viewer-empty' },
@@ -462,10 +495,9 @@
       const pdfBuild = state.applyZoom;
       state.applyZoom = () => { applyTextImg(); pdfBuild(); };
     }
-    renderCourseList();
   }
 
-  function closeModal(updateHash = true) {
+  async function closeModal(updateHash = true) {
     if (!$('#modal-overlay').classList.contains('open')) return;
     $('#modal-overlay').classList.remove('open');
     document.body.style.overflow = '';
@@ -474,7 +506,7 @@
     $('#course-viewer').replaceChildren();               // arrête le PDF en cours d'affichage
     if (updateHash && parseHash().page === 'cours') history.replaceState(null, '', '#cours');
     if (state.lastFocus && state.lastFocus.isConnected) state.lastFocus.focus();
-    loadLevels();                                        // met à jour les pastilles « déjà consulté »
+    if (state.levels.length) renderLevels(await getVisited());   // met à jour les pastilles sans re-fetch
   }
 
   /* ── Animations de l'accueil ─────────────────────────────── */

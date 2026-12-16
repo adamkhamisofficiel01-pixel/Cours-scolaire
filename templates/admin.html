@@ -77,14 +77,15 @@
       <h2>Cours publiés</h2>
       {% for lv in levels %}
         <details {% if grouped[lv.id] %}open{% endif %}>
-          <summary>{% if lv.icon.startswith('fa-') %}<i class="{{ lv.icon }}" aria-hidden="true"></i>{% else %}{{ lv.icon }}{% endif %} {{ lv.name }} <span class="count">{{ grouped[lv.id]|length }}</span></summary>
+          {% set lv_icon = (level_icons or {}).get(lv.id, lv.icon) %}
+          <summary>{% if lv_icon.startswith('fa-') %}<i class="{{ lv_icon }}" aria-hidden="true"></i>{% else %}{{ lv_icon }}{% endif %} {{ lv.name }} <span class="count">{{ grouped[lv.id]|length }}</span></summary>
           {% if grouped[lv.id] %}
             <ul class="courses">
               {% for c in grouped[lv.id] %}
                 <li>
                   <div class="grow">
                     <strong>{{ c.title }}</strong>
-                    <small>{% if c.file_name %}📎 {{ c.file_name }}{% endif %}{% if c.file_name and c.content %} · {% endif %}{% if c.content %}📝 texte{% endif %} · {{ c.created_at[:10] }}</small>
+                    <small>{% if c.file_name %}<i class="fa-solid fa-paperclip" aria-hidden="true"></i> {{ c.file_name }}{% endif %}{% if c.file_name and c.content %} · {% endif %}{% if c.content %}<i class="fa-solid fa-file-lines" aria-hidden="true"></i> texte{% endif %} · {{ c.created_at[:10] }}</small>
                   </div>
                   <form method="post" action="{{ url_for('admin_delete', slug=slug, course_id=c.id) }}" data-confirm="Supprimer « {{ c.title }} » définitivement ?">
                     <input type="hidden" name="csrf" value="{{ csrf_token() }}"/>
