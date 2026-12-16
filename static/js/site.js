@@ -33,6 +33,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     return res.json();
   }
 
+  const shortDash = s => String(s || '').replace(/[—–]/g, '-');
   const fmtDate = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   const kindIconClass = kind => (
     kind === 'pdf' ? 'fa-solid fa-file-pdf'
@@ -159,12 +160,9 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
         lastCat = lv.cat;
       }
       const label = lv.count === 0 ? 'Bientôt' : lv.count === 1 ? '1 cours' : lv.count + ' cours';
-      const card = el('button', { class: 'level-card', type: 'button', 'data-id': lv.id, 'data-name': lv.name },
-        el('div', { class: 'level-badge', text: lv.badge }),
-        visited.has(lv.id) ? el('div', { class: 'visited-dot', title: 'Déjà consulté' }) : null,
+      const card = el('button', { class: 'level-card', type: 'button', 'data-id': lv.id, 'data-name': shortDash(lv.name) },
         el('div', { class: 'level-icon' }, levelIconNode(lv)),
-        el('div', { class: 'level-name', text: lv.name }),
-        el('div', { class: 'level-sub', text: lv.sub }),
+        el('div', { class: 'level-name', text: shortDash(lv.name) }),
         el('div', { class: 'level-count' + (lv.count ? '' : ' empty'), text: label }));
       card.addEventListener('click', () => { openLevel(lv.id); });
       nodes.push(card);
@@ -191,8 +189,8 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     markVisited(lv.id);
 
     $('#modal-icon').replaceChildren(levelIconNode(lv));
-    $('#modal-title').textContent = 'Cours — ' + lv.name;
-    $('#modal-sub').textContent = lv.sub.includes(lv.cat) ? lv.sub : lv.sub + ' · ' + lv.cat;
+    $('#modal-title').textContent = 'Cours - ' + shortDash(lv.name);
+    $('#modal-sub').textContent = shortDash(lv.sub.includes(lv.cat) ? lv.sub : lv.sub + ' · ' + lv.cat);
     $('#course-layout').classList.remove('has-selection', 'is-empty');
     $('#course-viewer').replaceChildren();
 
@@ -240,7 +238,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
         el('span', { class: 'course-item-icon kind-' + (c.file_kind || 'text'), 'aria-hidden': 'true' },
           el('i', { class: kindIconClass(c.file_kind), 'aria-hidden': 'true' })),
         el('span', {},
-          el('span', { class: 'course-item-title', text: c.title }),
+          el('span', { class: 'course-item-title', text: shortDash(c.title) }),
           el('span', { class: 'course-item-date', text: fmtDate(c.created_at) })));
       btn.addEventListener('click', () => openCourse(c.id));
       return btn;
@@ -445,7 +443,8 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
   function renderViewer(c) {
     if (state.courseId !== c.id) return;               // l'utilisateur a changé de cours entre-temps
     teardownViewer();
-    const back = el('button', { class: 'viewer-back', type: 'button', text: '← Tous les cours' });
+    const back = el('button', { class: 'viewer-back', type: 'button' },
+      el('i', { class: 'fa-solid fa-arrow-left', 'aria-hidden': 'true' }), ' Tous les cours');
     back.addEventListener('click', () => {
       teardownViewer();
       state.courseId = null;
@@ -457,7 +456,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     const head = el('div', { class: 'viewer-head' }, back,
       el('div', { class: 'viewer-headrow' },
         el('div', { class: 'viewer-headtext' },
-          el('h3', { class: 'viewer-title', text: c.title }),
+          el('h3', { class: 'viewer-title', text: shortDash(c.title) }),
           el('div', { class: 'viewer-meta', text: 'Publié le ' + fmtDate(c.created_at) })),
         zoomControls()));
     const body = el('div', { class: 'viewer-body' });
