@@ -30,6 +30,19 @@
   </button>
 </header>
 
+{% if ADS_ENABLED %}
+<div class="ad-slot ad-slot-top" data-ad-provider="{{ ADS_PROVIDER }}" aria-label="Publicité">
+  <span class="ad-label">Publicité</span>
+  <div class="ad-inner" id="ad-top-slot">
+    {% if ADS_TOP_SLOT %}
+      {{ ADS_TOP_SLOT|safe }}
+    {% else %}
+      <!-- Colle ici le script de ta bannière haute (728x90 desktop / 320x50 mobile) -->
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
 <main>
   <!-- ACCUEIL -->
   <div class="page active" id="page-accueil">
@@ -109,6 +122,19 @@
     </div>
   </div>
 </div>
+
+{% if ADS_ENABLED %}
+<div class="ad-slot ad-slot-bottom" data-ad-provider="{{ ADS_PROVIDER }}" aria-label="Publicité">
+  <span class="ad-label">Publicité</span>
+  <div class="ad-inner" id="ad-bottom-slot">
+    {% if ADS_BOTTOM_SLOT %}
+      {{ ADS_BOTTOM_SLOT|safe }}
+    {% else %}
+      <!-- Colle ici le script de ta bannière native basse -->
+    {% endif %}
+  </div>
+</div>
+{% endif %}
 
 <footer>
   <img class="footer-logo" src="{{ url_for('static', filename='images/logo.jpeg') }}" alt=""/>

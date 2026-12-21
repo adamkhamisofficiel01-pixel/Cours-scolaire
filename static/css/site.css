@@ -38,6 +38,40 @@ nav a.active { background:var(--accent); color:#fff; font-weight:700; }
 .burger { display:none; flex-direction:column; gap:5px; cursor:pointer; padding:6px; margin-left:auto; }
 .burger span { width:26px; height:2px; background:#fff; border-radius:2px; transition:.3s; }
 
+/* ADS (NON INTRUSIVES, RESPONSIVE) */
+.ad-slot {
+  width:100%;
+  max-width:1100px;
+  margin:18px auto;
+  padding:10px 14px;
+  background:var(--white);
+  border:1px solid rgba(26,39,68,.1);
+  border-radius:var(--r);
+  box-shadow:0 2px 12px rgba(26,39,68,.06);
+  text-align:center;
+  overflow:hidden;
+}
+.ad-label {
+  display:block;
+  font-family:'Sora',sans-serif;
+  font-size:.66rem;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--muted);
+  margin-bottom:6px;
+}
+.ad-inner {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-height:60px;
+  overflow-x:auto;
+}
+.ad-slot-top { margin-top:16px; margin-bottom:6px; }
+.ad-slot-bottom { margin-top:28px; margin-bottom:0; }
+
 /* PAGES */
 .page { display:none; animation:fadeUp .4s ease; }
 .page.active { display:block; }
@@ -136,6 +170,8 @@ footer { background:var(--grad2); color:rgba(255,255,255,.75); text-align:center
   .levels-grid { grid-template-columns:repeat(2,1fr); }
   .section { padding:36px 16px; }
   .stats-bar { gap:14px; padding:20px 16px; }
+  .ad-slot { width:calc(100% - 24px); margin:12px auto; padding:8px 10px; }
+  .ad-inner { min-height:50px; }
 }
 
 /* ── Ajouts : image du hero, bouton burger, accessibilité ───────── */
@@ -223,5 +259,4 @@ footer { background:var(--grad2); color:rgba(255,255,255,.75); text-align:center
 .course-layout.is-empty .course-viewer { display:none; }
 .course-layout.is-empty .course-list { border-right:0; justify-content:center; background:none; }
 /* Icônes Font Awesome / texte : nettes et centrées sur le dégradé */
-.level-icon, .modal-icon { color:#fff; font-family:'Sora',sans-serif; font-weight:700; }
-.level-icon i, .modal-icon i { display:flex; align-items:center; justify-content:center; line-height:1; }
+.level-icon, .modal-icon { color:#fff; font-family:'Sora',sans-serif};

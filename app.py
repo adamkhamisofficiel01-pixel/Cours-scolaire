@@ -287,7 +287,11 @@ def build_csp():
     frame_src = "'self'"
     connect_src = "'self'"
     if ads_enabled():
-        ad_domains = "https://*.adsterra.com https://*.highperformanceformat.com https://*.effectivegatecpm.com https://*.monetag.com"
+        ad_domains = (
+            "https://*.adsterra.com https://*.highperformanceformat.com "
+            "https://*.effectivegatecpm.com https://*.monetag.com "
+            "https://nap5k.com https://*.nap5k.com"
+        )
         script_src = f"'self' 'unsafe-inline' {ad_domains}"
         img_src = f"'self' data: blob: {ad_domains}"
         frame_src = f"'self' {ad_domains}"
