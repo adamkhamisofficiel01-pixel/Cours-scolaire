@@ -51,6 +51,9 @@ nav a.active { background:var(--accent); color:#fff; font-weight:700; }
   text-align:center;
   overflow:hidden;
 }
+.ad-slot[data-ad-provider="monetag"] {
+  display:none !important;
+}
 .ad-label {
   display:block;
   font-family:'Sora',sans-serif;
@@ -259,4 +262,4 @@ footer { background:var(--grad2); color:rgba(255,255,255,.75); text-align:center
 .course-layout.is-empty .course-viewer { display:none; }
 .course-layout.is-empty .course-list { border-right:0; justify-content:center; background:none; }
 /* Icônes Font Awesome / texte : nettes et centrées sur le dégradé */
-.level-icon, .modal-icon { color:#fff; font-family:'Sora',sans-serif};
+.level-icon, .modal-icon { color:#fff; font-family:'Sora',sans-serif; }
