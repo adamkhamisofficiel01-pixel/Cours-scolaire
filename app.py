@@ -292,7 +292,8 @@ def build_csp():
             "https://*.effectivegatecpm.com https://*.monetag.com "
             "https://nap5k.com https://*.nap5k.com "
             "https://my.rtmark.net https://*.rtmark.net "
-            "https://jhnwr.com https://*.jhnwr.com"
+            "https://jhnwr.com https://*.jhnwr.com "
+            "https://aichouphaugn.com https://*.aichouphaugn.com"
         )
         script_src = f"'self' 'unsafe-inline' {ad_domains}"
         img_src = f"'self' data: blob: {ad_domains}"
