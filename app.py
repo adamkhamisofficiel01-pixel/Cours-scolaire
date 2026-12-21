@@ -7,7 +7,6 @@ Admin   : ajout / suppression des cours, uniquement via une adresse secrète
 import hmac
 import mimetypes
 import os
-import mimetypes
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -130,6 +129,21 @@ def load_secret_key():
     return path.read_text().strip()
 
 
+# ── Publicités (activation / désactivation automatique) ──────────────────────
+def ads_enabled():
+    return os.environ.get("ADS_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
+
+
+def get_ads_config():
+    enabled = ads_enabled()
+    return {
+        "ADS_ENABLED": enabled,
+        "ADS_PROVIDER": os.environ.get("ADS_PROVIDER", "adsterra").strip().lower(),
+        "ADS_TOP_SLOT": os.environ.get("ADS_TOP_SLOT", "").strip(),
+        "ADS_BOTTOM_SLOT": os.environ.get("ADS_BOTTOM_SLOT", "").strip(),
+    }
+
+
 # Types MIME corrects même si le registre Windows est mal configuré
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
@@ -147,6 +161,11 @@ app.config.update(
     SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE") == "1",   # mettre 1 en HTTPS
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
 )
+
+
+@app.context_processor
+def inject_ads_config():
+    return get_ads_config()
 
 
 # ── Base de données ─────────────────────────────────────────────────────────
@@ -261,11 +280,26 @@ def remove_file(stored):
 
 
 # ── Sécurité : en-têtes, CSRF ───────────────────────────────────────────────
-CSP = ("default-src 'self'; script-src 'self'; "
-       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; "
-       "frame-src 'self'; object-src 'self'; base-uri 'none'; "
-       "form-action 'self'; frame-ancestors 'self'")
+def build_csp():
+    script_src = "'self'"
+    style_src = "'self' 'unsafe-inline' https://fonts.googleapis.com"
+    img_src = "'self' data: blob:"
+    frame_src = "'self'"
+    connect_src = "'self'"
+    if ads_enabled():
+        ad_domains = "https://*.adsterra.com https://*.highperformanceformat.com https://*.effectivegatecpm.com https://*.monetag.com"
+        script_src = f"'self' 'unsafe-inline' {ad_domains}"
+        img_src = f"'self' data: blob: {ad_domains}"
+        frame_src = f"'self' {ad_domains}"
+        connect_src = f"'self' {ad_domains}"
+    return (
+        f"default-src 'self'; script-src {script_src}; "
+        f"style-src {style_src}; "
+        f"font-src 'self' https://fonts.gstatic.com; img-src {img_src}; "
+        f"connect-src {connect_src}; "
+        f"frame-src {frame_src}; object-src 'self'; base-uri 'none'; "
+        f"form-action 'self'; frame-ancestors 'self'"
+    )
 
 
 @app.after_request
@@ -273,7 +307,7 @@ def security_headers(resp):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "same-origin"      # l'adresse admin ne fuit pas
     if not request.path.startswith("/files/"):
-        resp.headers["Content-Security-Policy"] = CSP
+        resp.headers["Content-Security-Policy"] = build_csp()
     if request.path.startswith("/a/"):
         resp.headers["Cache-Control"] = "no-store"
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
@@ -289,12 +323,7 @@ def csrf_token():
 
 
 app.jinja_env.globals["csrf_token"] = csrf_token
-
-
-def verify_csrf():
-    sent = request.form.get("csrf", "").encode()
-    if not session.get("csrf") or not hmac.compare_digest(sent, session["csrf"].encode()):
-        abort(400)
+app.jinja_env.globals["ads_enabled"] = ads_enabled
 
 
 # ── Pages publiques ─────────────────────────────────────────────────────────
@@ -302,6 +331,21 @@ def verify_csrf():
 def home():
     return render_template("index.html")
 
+
+@app.get("/sw.js")
+def monetag_service_worker():
+    sw_path = BASE_DIR / "sw.js"
+    if not sw_path.is_file():
+        abort(404)
+    resp = send_from_directory(
+        BASE_DIR,
+        "sw.js",
+        mimetype="application/javascript; charset=utf-8",
+        max_age=0,
+    )
+    resp.headers["Service-Worker-Allowed"] = "/"
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 # anciennes adresses du site
 @app.get("/index.html")
