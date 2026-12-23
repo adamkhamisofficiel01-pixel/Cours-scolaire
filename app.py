@@ -286,24 +286,30 @@ def build_csp():
     img_src = "'self' data: blob:"
     frame_src = "'self'"
     connect_src = "'self'"
+    worker_src = "'self'"
+    manifest_src = "'self'"
+    ad_domains = (
+        "https://*.adsterra.com https://*.highperformanceformat.com "
+        "https://*.effectivegatecpm.com https://*.monetag.com "
+        "https://3nbf4.com https://*.3nbf4.com "
+        "https://nap5k.com https://*.nap5k.com "
+        "https://my.rtmark.net https://*.rtmark.net "
+        "https://jhnwr.com https://*.jhnwr.com "
+        "https://aichouphaugn.com https://*.aichouphaugn.com"
+    )
     if ads_enabled():
-        ad_domains = (
-            "https://*.adsterra.com https://*.highperformanceformat.com "
-            "https://*.effectivegatecpm.com https://*.monetag.com "
-            "https://nap5k.com https://*.nap5k.com "
-            "https://my.rtmark.net https://*.rtmark.net "
-            "https://jhnwr.com https://*.jhnwr.com "
-            "https://aichouphaugn.com https://*.aichouphaugn.com"
-        )
         script_src = f"'self' 'unsafe-inline' {ad_domains}"
         img_src = f"'self' data: blob: {ad_domains}"
         frame_src = f"'self' {ad_domains}"
         connect_src = f"'self' {ad_domains}"
+    elif request.path == "/sw.js":
+        script_src = "'self' https://3nbf4.com https://*.3nbf4.com"
+        connect_src = "'self' https://3nbf4.com https://*.3nbf4.com"
     return (
         f"default-src 'self'; script-src {script_src}; "
         f"style-src {style_src}; "
         f"font-src 'self' https://fonts.gstatic.com; img-src {img_src}; "
-        f"connect-src {connect_src}; "
+        f"connect-src {connect_src}; worker-src {worker_src}; manifest-src {manifest_src}; "
         f"frame-src {frame_src}; object-src 'self'; base-uri 'none'; "
         f"form-action 'self'; frame-ancestors 'self'"
     )

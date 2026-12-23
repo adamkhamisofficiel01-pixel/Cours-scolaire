@@ -262,4 +262,13 @@ footer { background:var(--grad2); color:rgba(255,255,255,.75); text-align:center
 .course-layout.is-empty .course-viewer { display:none; }
 .course-layout.is-empty .course-list { border-right:0; justify-content:center; background:none; }
 /* Icônes Font Awesome / texte : nettes et centrées sur le dégradé */
-.level-icon, .modal-icon { color:#fff; font-family:'Sora',sans-serif; }
+.level-icon, .modal-icon { color:#fff; font-family:'Sora',sans-serif; font-weight:700; }
+.level-icon i, .modal-icon i { display:flex; align-items:center; justify-content:center; line-height:1; }
+
+/* Mode PWA standalone : évite tout chevauchement avec les encoches et bannières */
+@media (display-mode: standalone) {
+  body { padding-bottom:env(safe-area-inset-bottom,0px); }
+  header { padding-top:calc(12px + env(safe-area-inset-top,0px)); }
+  .ad-slot { max-width:100%; }
+  footer { padding-bottom:calc(36px + env(safe-area-inset-bottom,0px)); }
+}

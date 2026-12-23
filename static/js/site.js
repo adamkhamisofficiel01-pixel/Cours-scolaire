@@ -554,4 +554,16 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     setTimeout(animateCounters, 400);
     initReveal();
   });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', async () => {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration('/');
+        const existing = reg && (reg.active || reg.installing || reg.waiting);
+        if (!existing || !existing.scriptURL.endsWith('/sw.js')) {
+          await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+        }
+      } catch { /* ignoré */ }
+    });
+  }
 })();
